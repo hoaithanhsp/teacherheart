@@ -44,7 +44,7 @@ async function callGeminiWithFallback(
     throw lastError || new Error("Tất cả các model đều gặp lỗi. Vui lòng thử lại sau.");
 }
 
-const getToneInstruction = (tone: string): string => {
+const getToneInstruction = (tone: string, custom?: string): string => {
   switch (tone) {
     case 'professional':
       return "Giọng văn trang trọng, lịch sự, ngắn gọn, tập trung vào sự chuyên nghiệp và tôn trọng.";
@@ -52,13 +52,17 @@ const getToneInstruction = (tone: string): string => {
       return "Giọng văn vui tươi, hào hứng, tràn đầy năng lượng tích cực.";
     case 'encouraging':
       return "Giọng văn tập trung vào việc khích lệ, động viên, nhìn vào tiềm năng phát triển của học sinh.";
+    case 'critical':
+      return "Giọng văn thẳng thắn, nghiêm khắc chỉ ra khuyết điểm/lỗi sai một cách rõ ràng nhưng vẫn giữ tinh thần xây dựng, kết thúc bằng động viên để học sinh sửa đổi.";
+    case 'other':
+      return `Yêu cầu về giọng văn: ${custom || 'Tự do theo ngữ cảnh'}.`;
     case 'friendly':
     default:
       return "Giọng văn thân mật, ấm áp, gần gũi như người nhà, thể hiện sự quan tâm sâu sắc.";
   }
 };
 
-const getScenarioInstruction = (scenario: string): string => {
+const getScenarioInstruction = (scenario: string, custom?: string): string => {
   switch (scenario) {
     case 'achievement':
       return "Mục đích: Khen ngợi thành tích xuất sắc hoặc sự nỗ lực vượt bậc của học sinh.";
@@ -68,6 +72,8 @@ const getScenarioInstruction = (scenario: string): string => {
       return "Mục đích: Trân trọng mời phụ huynh tham gia cuộc họp hoặc buổi gặp mặt trao đổi.";
     case 'event':
       return "Mục đích: Thông báo về sự kiện sắp tới của lớp/trường và khuyến khích học sinh tham gia.";
+    case 'other':
+      return `Mục đích: ${custom || 'Viết email theo yêu cầu cụ thể của giáo viên.'}`;
     case 'general':
     default:
       return "Mục đích: Thông báo tổng hợp tình hình học tập và rèn luyện định kỳ.";
@@ -96,8 +102,8 @@ const getEducationLevelContext = (grade?: string): string => {
 };
 
 export const generateEmailContent = async (student: Student, config: GenerationConfig, apiKey: string, model: AIModelId): Promise<GeneratedEmail> => {
-  const toneInstruction = getToneInstruction(config.tone);
-  const scenarioInstruction = getScenarioInstruction(config.scenario);
+  const toneInstruction = getToneInstruction(config.tone, config.customTone);
+  const scenarioInstruction = getScenarioInstruction(config.scenario, config.customScenario);
   const educationContext = getEducationLevelContext(student.grade);
 
   const scoreInfo = student.examType 
@@ -214,11 +220,14 @@ export const generateZaloTemplate = async (topicDescription: string, apiKey: str
     });
 }
 
-export const generateStudentReport = async (student: Student, apiKey: string, model: AIModelId): Promise<string> => {
+export const generateStudentReport = async (student: Student, config: GenerationConfig, apiKey: string, model: AIModelId): Promise<string> => {
+    const toneInstruction = getToneInstruction(config.tone, config.customTone);
+    
     const SYSTEM_INSTRUCTION = `
     Bạn là GVCN. Viết nhận xét học sinh theo cấu trúc 4 phần (Khen ngợi 30%, Phân tích 40%, Gợi ý 20%, Động viên 10%).
     Định dạng: BẮT BUỘC xuống dòng (\n) giữa các phần. Không viết thành 1 khối.
-    Tone: Phù hợp điểm số. Độ dài: 150-250 từ.
+    TONE (Giọng văn): ${toneInstruction}
+    Độ dài: 150-250 từ.
     `;
 
     const detailedScores = student.detailedScores || {};

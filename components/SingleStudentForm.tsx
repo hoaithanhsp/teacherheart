@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Student, GenerationConfig } from '../types';
-import { Sparkles, Send, SlidersHorizontal, Calculator, School } from 'lucide-react';
+import { Sparkles, Send, SlidersHorizontal, Calculator, School, Check } from 'lucide-react';
 import { useApiKey } from '../contexts/ApiKeyContext';
 
 interface SingleStudentFormProps {
@@ -24,6 +24,7 @@ const SingleStudentForm: React.FC<SingleStudentFormProps> = ({ onGenerate, isLoa
   const [config, setConfig] = useState<GenerationConfig>({
     tone: 'friendly',
     scenario: 'general',
+    customScenario: ''
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -31,7 +32,7 @@ const SingleStudentForm: React.FC<SingleStudentFormProps> = ({ onGenerate, isLoa
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleConfigChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+  const handleConfigChange = (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
     const { name, value } = e.target;
     setConfig(prev => ({ ...prev, [name]: value }));
   };
@@ -96,8 +97,27 @@ const SingleStudentForm: React.FC<SingleStudentFormProps> = ({ onGenerate, isLoa
                             <option value="homework">Nhắc nhở bài tập</option>
                             <option value="meeting">Mời họp phụ huynh</option>
                             <option value="event">Thông báo sự kiện</option>
+                            <option value="other">📝 Nội dung khác (Tự nhập)</option>
                         </select>
                     </div>
+                    {/* Custom Scenario Input */}
+                    {config.scenario === 'other' && (
+                        <div className="mt-3 animate-fade-in-up">
+                            <label className="text-xs font-bold text-teal-700/70 uppercase tracking-wide block mb-1">Nội dung tùy chỉnh</label>
+                            <div className="flex gap-2">
+                                <input
+                                    name="customScenario"
+                                    value={config.customScenario || ''}
+                                    onChange={handleConfigChange}
+                                    placeholder="VD: Nhắc nhở nộp học phí, thông báo nghỉ ốm,..."
+                                    className="flex-1 px-3 py-2 bg-white border border-teal-200 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                                />
+                                <div className="bg-teal-600 text-white p-2 rounded-lg flex items-center justify-center shadow-sm" title="Đã xác nhận">
+                                    <Check size={16} />
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

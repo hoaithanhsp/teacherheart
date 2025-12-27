@@ -25,9 +25,10 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
     const [config, setConfig] = useState<GenerationConfig>({
         tone: 'friendly',
         scenario: 'general',
+        customTone: ''
     });
 
-    const handleConfigChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const handleConfigChange = (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
         const { name, value } = e.target;
         setConfig(prev => ({ ...prev, [name]: value }));
     };
@@ -130,7 +131,7 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
         for (let i = 0; i < students.length; i++) {
             try {
                 // Generate detailed report (Comment)
-                const report = await generateStudentReport(students[i], apiKey, selectedModel);
+                const report = await generateStudentReport(students[i], config, apiKey, selectedModel);
                 
                 const reportEntry = { id: students[i].id, report, status: 'success' as const };
                 reportResults.push(reportEntry);
@@ -330,8 +331,9 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
                     <SlidersHorizontal size={16} />
                     <span>Cấu hình chung cho cả lớp</span>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
+                <div className="grid grid-cols-1 gap-4">
+                    <div className="space-y-1">
+                        <label className="text-xs font-bold text-blue-700/70 uppercase tracking-wide">Giọng văn nhận xét</label>
                         <select 
                             name="tone" 
                             value={config.tone}
@@ -342,8 +344,29 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
                             <option value="professional">Chuyên nghiệp & Trang trọng</option>
                             <option value="cheerful">Vui vẻ & Hào hứng</option>
                             <option value="encouraging">Khích lệ & Động viên</option>
+                            <option value="critical">Thẳng thắn nêu khuyết điểm, phê bình và động viên</option>
+                            <option value="other">📝 Giọng văn khác (Tự nhập)</option>
                         </select>
                     </div>
+
+                    {/* Custom Tone Input */}
+                    {config.tone === 'other' && (
+                        <div className="animate-fade-in-up">
+                            <label className="text-xs font-bold text-blue-700/70 uppercase tracking-wide block mb-1">Mô tả giọng văn mong muốn</label>
+                            <div className="flex gap-2">
+                                <input
+                                    name="customTone"
+                                    value={config.customTone || ''}
+                                    onChange={handleConfigChange}
+                                    placeholder="VD: Hài hước, nghiêm khắc nhưng tình cảm, giống văn phong thầy cô..."
+                                    className="flex-1 px-3 py-2 bg-white border border-blue-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                                />
+                                <div className="bg-blue-600 text-white p-2 rounded-lg flex items-center justify-center shadow-sm" title="Đã xác nhận">
+                                    <Check size={16} />
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 

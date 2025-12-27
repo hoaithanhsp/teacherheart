@@ -28,9 +28,9 @@ export enum AppMode {
 
 export type ProcessingStatus = 'idle' | 'loading' | 'success' | 'error';
 
-export type EmailTone = 'friendly' | 'professional' | 'cheerful' | 'encouraging';
+export type EmailTone = 'friendly' | 'professional' | 'cheerful' | 'encouraging' | 'critical' | 'other';
 
-export type EmailScenario = 'general' | 'achievement' | 'homework' | 'meeting' | 'event';
+export type EmailScenario = 'general' | 'achievement' | 'homework' | 'meeting' | 'event' | 'other';
 
 // Expanded Zalo Topics based on PDF
 export type ZaloTopic = 
@@ -71,7 +71,9 @@ export type ZaloTopic =
 
 export interface GenerationConfig {
   tone: EmailTone;
+  customTone?: string;
   scenario: EmailScenario;
+  customScenario?: string;
 }
 
 export interface ZaloConfig {

@@ -126,7 +126,7 @@ const AppContent: React.FC = () => {
                     ${mode === AppMode.BATCH ? 'bg-white text-teal-700 shadow-sm ring-1 ring-black/5' : 'text-slate-500 hover:text-teal-600'}`}
                 >
                     <Users size={18} />
-                    <span className="hidden md:inline">Điểm số</span>
+                    <span className="hidden md:inline">Nhận xét tự động</span>
                 </button>
                 <button
                     onClick={() => setMode(AppMode.ZALO)}
