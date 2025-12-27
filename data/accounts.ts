@@ -6,17 +6,16 @@
 
 export const ACCOUNTS = [
     {
-        username: "TRANHOAITHANH",
+        username: "GVCN",
         password: "12345",
         fullName: "Giáo Viên Chủ Nhiệm",
         expiry: "2026-05-25" 
     },
-    // Bạn có thể thêm các tài khoản khác vào đây
-    // Ví dụ:
-    // {
-    //     username: "TranHoaiThanh",
-    //     password: "password123",
-    //     fullName: "Thầy Trần Hoài Thanh",
-    //     expiry: "VIP"
-    // }
+    // Tài khoản Admin/Dev
+    {
+        username: "TranHoaiThanh",
+        password: "admin",
+        fullName: "Thầy Trần Hoài Thanh",
+        expiry: "VIP"
+    }
 ];
