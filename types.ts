@@ -1,3 +1,4 @@
+
 export interface Student {
   id: string;
   name: string;
@@ -117,4 +118,5 @@ export interface User {
     username: string;
     fullName: string;
     expiry: string; // Format: 'YYYY-MM-DD' or 'VIP'
+    title?: string; // 'Thầy' or 'Cô'
 }

@@ -1,3 +1,4 @@
+
 import { GoogleGenAI, Type } from "@google/genai";
 import { Student, GeneratedEmail, GenerationConfig, ZaloConfig, AIModelId } from "../types";
 
@@ -101,10 +102,19 @@ const getEducationLevelContext = (grade?: string): string => {
     return "";
 };
 
-export const generateEmailContent = async (student: Student, config: GenerationConfig, apiKey: string, model: AIModelId): Promise<GeneratedEmail> => {
+export const generateEmailContent = async (
+    student: Student, 
+    config: GenerationConfig, 
+    apiKey: string, 
+    model: AIModelId,
+    teacherName?: string,
+    teacherTitle?: string
+): Promise<GeneratedEmail> => {
   const toneInstruction = getToneInstruction(config.tone, config.customTone);
   const scenarioInstruction = getScenarioInstruction(config.scenario, config.customScenario);
   const educationContext = getEducationLevelContext(student.grade);
+  
+  const senderInfo = (teacherName && teacherTitle) ? `${teacherTitle} ${teacherName}` : "Giáo viên chủ nhiệm";
 
   const scoreInfo = student.examType 
     ? `Kỳ thi: ${student.examType}. Điểm số: ${student.score || 'Chưa cập nhật'}`
@@ -113,9 +123,12 @@ export const generateEmailContent = async (student: Student, config: GenerationC
   const classInfo = student.className ? `Lớp: ${student.className}` : (student.grade ? `Khối: ${student.grade}` : "");
 
   const SYSTEM_INSTRUCTION = `
-Bạn là một giáo viên chủ nhiệm tận tâm. Nhiệm vụ của bạn là viết email gửi phụ huynh.
+Bạn là một giáo viên chủ nhiệm tận tâm (${senderInfo}). Nhiệm vụ của bạn là viết email gửi phụ huynh.
 CẤU HÌNH: ${toneInstruction} | ${scenarioInstruction} | ${educationContext}
-QUY TẮC: Bắt đầu bằng sự trân trọng. Dùng từ ngữ xây dựng. Xưng hô Thầy/Cô - Anh/Chị. Kết thúc bằng lời chúc.
+QUY TẮC: 
+1. Bắt đầu bằng sự trân trọng. 
+2. Dùng từ ngữ xây dựng. Xưng hô: "${teacherTitle || 'Giáo viên'}" và "Phụ huynh/Anh/Chị".
+3. Kết thúc bằng lời chúc và ký tên: "${senderInfo}".
 `;
 
   const prompt = `
@@ -126,6 +139,7 @@ QUY TẮC: Bắt đầu bằng sự trân trọng. Dùng từ ngữ xây dựng.
     - ${scoreInfo}
     - Hành vi: ${student.behavior || 'Bình thường'}
     - Tiến bộ/Ghi chú: ${student.progress || student.notes || 'Không có'}
+    - Người gửi: ${senderInfo}
     Hãy viết email hoàn chỉnh (Tiêu đề và Nội dung).
   `;
 
@@ -158,20 +172,31 @@ QUY TẮC: Bắt đầu bằng sự trân trọng. Dùng từ ngữ xây dựng.
   });
 };
 
-export const generateZaloContent = async (config: ZaloConfig, apiKey: string, model: AIModelId): Promise<GeneratedEmail> => {
+export const generateZaloContent = async (
+    config: ZaloConfig, 
+    apiKey: string, 
+    model: AIModelId,
+    teacherName?: string,
+    teacherTitle?: string
+): Promise<GeneratedEmail> => {
     const educationContext = getEducationLevelContext(config.grade);
     const classInfo = config.className ? `Lớp: ${config.className}` : (config.grade ? `Khối: ${config.grade}` : "");
+    const senderInfo = (teacherName && teacherTitle) ? `${teacherTitle} ${teacherName}` : "GVCN";
 
     const SYSTEM_INSTRUCTION = `
-Bạn là giáo viên chủ nhiệm. Soạn tin nhắn Zalo nhóm.
+Bạn là giáo viên chủ nhiệm (${senderInfo}). Soạn tin nhắn Zalo nhóm.
 NGỮ CẢNH: ${educationContext}
-QUY TẮC: Ngắn gọn, súc tích. Dùng icon emoji sinh động. Bố cục rõ ràng (Tiêu đề hoa, nội dung, lời nhắc).
+QUY TẮC: 
+1. Ngắn gọn, súc tích. Dùng icon emoji sinh động. 
+2. Bố cục rõ ràng (Tiêu đề hoa, nội dung, lời nhắc).
+3. Xưng hô trong tin nhắn là "${teacherTitle || 'Thầy/Cô'}".
 MỤC ĐÍCH: ${config.topic === 'other' ? 'Thông báo tự chọn' : config.topic}
 `;
 
     const prompt = `
     Lớp: ${classInfo}
     Chi tiết: ${config.details}
+    Người gửi: ${senderInfo}
     Hãy soạn tin nhắn Zalo hoàn chỉnh dạng JSON (subject, body).
     `;
 
@@ -220,11 +245,19 @@ export const generateZaloTemplate = async (topicDescription: string, apiKey: str
     });
 }
 
-export const generateStudentReport = async (student: Student, config: GenerationConfig, apiKey: string, model: AIModelId): Promise<string> => {
+export const generateStudentReport = async (
+    student: Student, 
+    config: GenerationConfig, 
+    apiKey: string, 
+    model: AIModelId,
+    teacherName?: string,
+    teacherTitle?: string
+): Promise<string> => {
     const toneInstruction = getToneInstruction(config.tone, config.customTone);
+    const senderInfo = (teacherName && teacherTitle) ? `${teacherTitle} ${teacherName}` : "GVCN";
     
     const SYSTEM_INSTRUCTION = `
-    Bạn là GVCN. Viết nhận xét học sinh theo cấu trúc 4 phần (Khen ngợi 30%, Phân tích 40%, Gợi ý 20%, Động viên 10%).
+    Bạn là ${senderInfo} - GVCN lớp. Viết nhận xét học sinh theo cấu trúc 4 phần (Khen ngợi 30%, Phân tích 40%, Gợi ý 20%, Động viên 10%).
     Định dạng: BẮT BUỘC xuống dòng (\n) giữa các phần. Không viết thành 1 khối.
     TONE (Giọng văn): ${toneInstruction}
     Độ dài: 150-250 từ.

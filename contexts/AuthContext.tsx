@@ -1,10 +1,11 @@
+
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { User } from '../types';
 import { ACCOUNTS } from '../data/accounts';
 
 interface AuthContextType {
   user: User | null;
-  login: (username: string, password: string) => boolean;
+  login: (username: string, password: string, title: string) => boolean;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -26,7 +27,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
   }, []);
 
-  const login = (username: string, password: string): boolean => {
+  const login = (username: string, password: string, title: string): boolean => {
     // Find matching account
     const account = ACCOUNTS.find(
         acc => acc.username === username && acc.password === password
@@ -36,7 +37,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const userData: User = {
             username: account.username,
             fullName: account.fullName,
-            expiry: account.expiry
+            expiry: account.expiry,
+            title: title
         };
         setUser(userData);
         localStorage.setItem('app_user', JSON.stringify(userData));

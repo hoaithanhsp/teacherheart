@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { Student, GeneratedEmail, GenerationConfig } from '../types';
@@ -5,6 +6,7 @@ import { Upload, FileSpreadsheet, Play, Check, AlertCircle, Loader2, Download, S
 import { generateEmailContent, generateStudentReport, extractStudentListFromFiles } from '../services/geminiService';
 import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, AlignmentType, BorderStyle } from 'docx';
 import { useApiKey } from '../contexts/ApiKeyContext';
+import { useAuth } from '../contexts/AuthContext';
 import { saveAs } from 'file-saver';
 
 interface BatchUploadProps {
@@ -13,6 +15,7 @@ interface BatchUploadProps {
 
 const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
     const { apiKey, selectedModel, setIsSettingsOpen } = useApiKey();
+    const { user } = useAuth();
     const [students, setStudents] = useState<Student[]>([]);
     const [processing, setProcessing] = useState(false);
     const [analyzingFile, setAnalyzingFile] = useState(false);
@@ -131,7 +134,14 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
         for (let i = 0; i < students.length; i++) {
             try {
                 // Generate detailed report (Comment)
-                const report = await generateStudentReport(students[i], config, apiKey, selectedModel);
+                const report = await generateStudentReport(
+                    students[i], 
+                    config, 
+                    apiKey, 
+                    selectedModel,
+                    user?.fullName,
+                    user?.title
+                );
                 
                 const reportEntry = { id: students[i].id, report, status: 'success' as const };
                 reportResults.push(reportEntry);
@@ -143,7 +153,14 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
                 ]);
 
                 // Generate Email Subject (optional, we keep it for preview consistency)
-                const email = await generateEmailContent(students[i], config, apiKey, selectedModel);
+                const email = await generateEmailContent(
+                    students[i], 
+                    config, 
+                    apiKey, 
+                    selectedModel,
+                    user?.fullName,
+                    user?.title
+                );
                 emailResults.push(email);
 
             } catch (err: any) {
@@ -156,11 +173,6 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
                     { id: students[i].id, report: errorMessage, status: 'error', error: errorMessage }
                 ]);
 
-                // According to requirements: "Tuyệt đối không được hiện Hoàn tất hoặc checkmark xanh nếu quy trình bị gián đoạn"
-                // But specifically for the failing item. The loop continues or stops? 
-                // Usually better to try continue, but if it's a rate limit or bad key, we might want to pause?
-                // The Fallback service handles retry. If it comes here, it means all models failed.
-                
                 // If it's a critical error like Invalid Key, we should probably stop the batch
                 if (errorMessage.includes("API Key không hợp lệ")) {
                     setError("Quy trình đã dừng: API Key không hợp lệ.");
@@ -295,6 +307,18 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
                         children: [new TextRun({ text: "SỔ NHẬN XÉT HỌC SINH", bold: true, size: 48, color: "008080" })],
                         alignment: AlignmentType.CENTER,
                         spacing: { after: 600 }
+                    }),
+                    new Paragraph({
+                        children: [
+                            new TextRun({ 
+                                text: `Giáo viên chủ nhiệm: ${user?.title || ''} ${user?.fullName || ''}`, 
+                                bold: true, 
+                                size: 28, 
+                                color: "333333" 
+                            })
+                        ],
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 200 }
                     }),
                     new Paragraph({
                         children: [new TextRun({ text: `Ngày xuất: ${new Date().toLocaleDateString('vi-VN')}`, italics: true, size: 24, color: "666666" })],

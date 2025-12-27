@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { AppMode, Student, GeneratedEmail, GenerationConfig, ZaloConfig } from './types';
 import SingleStudentForm from './components/SingleStudentForm';
@@ -60,7 +61,15 @@ const AppContent: React.FC = () => {
     setLoading(true);
     setCurrentEmail(null);
     try {
-      const email = await generateEmailContent(student, config, apiKey, selectedModel);
+      // Pass user title and name to the service
+      const email = await generateEmailContent(
+          student, 
+          config, 
+          apiKey, 
+          selectedModel,
+          user?.fullName,
+          user?.title
+        );
       setCurrentEmail(email);
     } catch (error) {
       console.error(error);
@@ -75,7 +84,14 @@ const AppContent: React.FC = () => {
       setLoading(true);
       setCurrentEmail(null);
       try {
-        const result = await generateZaloContent(config, apiKey, selectedModel);
+        // Pass user title and name to the service
+        const result = await generateZaloContent(
+            config, 
+            apiKey, 
+            selectedModel,
+            user?.fullName,
+            user?.title
+        );
         setCurrentEmail(result);
       } catch (error) {
           console.error(error);
@@ -106,7 +122,9 @@ const AppContent: React.FC = () => {
               </div>
               <div>
                 <h1 className="text-2xl font-bold text-teal-900 tracking-tight uppercase">TEACHER'S HEART</h1>
-                <p className="text-xs text-teal-600 font-medium">Xin chào, {user?.fullName}</p>
+                <p className="text-xs text-teal-600 font-medium">
+                    Xin chào, {user?.title} {user?.fullName}
+                </p>
               </div>
             </div>
             
