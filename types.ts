@@ -25,6 +25,8 @@ export enum AppMode {
   SINGLE = 'SINGLE',
   BATCH = 'BATCH',
   ZALO = 'ZALO',
+  STUDENT_MANAGEMENT = 'STUDENT_MANAGEMENT',
+  VIP_UPGRADE = 'VIP_UPGRADE',
 }
 
 export type ProcessingStatus = 'idle' | 'loading' | 'success' | 'error';

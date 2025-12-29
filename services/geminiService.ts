@@ -1,9 +1,63 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 import { Student, GeneratedEmail, GenerationConfig, ZaloConfig, AIModelId } from "../types";
+import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, AlignmentType, BorderStyle, ShadingType } from 'docx';
+import saveAs from 'file-saver';
 
 // Fallback chain: Default -> Pro -> Backup
 const FALLBACK_CHAIN: AIModelId[] = ['gemini-3-flash-preview', 'gemini-3-pro-preview', 'gemini-2.5-flash'];
+
+/**
+ * KNOWLEDGE BASE EXTRACTED FROM PROVIDED PDFS
+ * Condensed for Prompt Context
+ */
+const NUMEROLOGY_KNOWLEDGE_BASE = `
+QUY TẮC THẦN SỐ HỌC (PITAGO):
+1. CÁCH TÍNH:
+- Số Đường Đời (Life Path): Cộng rút gọn từng thành phần Ngày, Tháng, Năm sinh về 1 chữ số (trừ 11, 22, 33), sau đó cộng lại và rút gọn lần cuối.
+- Số Sứ Mệnh (Expression): Tổng các chữ cái trong tên đầy đủ (A=1, B=2, C=3... theo bảng Pitago).
+- Số Linh Hồn (Soul Urge): Tổng các Nguyên Âm trong tên.
+- Số Nhân Cách (Personality): Tổng các Phụ Âm trong tên.
+
+2. Ý NGHĨA CỐT LÕI CÁC CON SỐ:
+- Số 1 (Người Tiên Phong): Lãnh đạo, độc lập, quyết đoán, cái tôi lớn. Thích tự học, tự nghiên cứu. Cần môi trường tự do, không gò bó.
+- Số 2 (Người Hòa Giải): Nhạy cảm, trực giác, yêu hòa bình, lắng nghe tốt. Giỏi làm việc nhóm. Dễ bị tổn thương bởi lời nói.
+- Số 3 (Người Truyền Cảm Hứng): Sáng tạo, hoạt ngôn, vui vẻ, nghệ sĩ. Học qua hình ảnh, trò chơi. Dễ mất tập trung, cả thèm chóng chán.
+- Số 4 (Người Xây Dựng): Kỷ luật, chi tiết, thực tế, quy trình rõ ràng. Thích sự ổn định. Cứng nhắc, khó thay đổi.
+- Số 5 (Người Tự Do): Phiêu lưu, đa tài, thích trải nghiệm mới, ghét sự gò bó. Sáng tạo, linh hoạt. Dễ bồn chồn, thiếu kiên nhẫn.
+- Số 6 (Người Chăm Sóc): Trách nhiệm, yêu thương, hướng về gia đình/cộng đồng. Thích được ghi nhận. Hay lo lắng bao đồng.
+- Số 7 (Người Trí Tuệ/Chiến Lược): Phân tích sâu, thích một mình, trực giác mạnh. Học qua chiêm nghiệm, logic. Khó tính, hay hoài nghi.
+- Số 8 (Người Lãnh Đạo/Kinh Doanh): Mục tiêu rõ ràng, thực tế, nhạy bén tài chính/quyền lực. Chịu áp lực tốt. Đôi khi quá thực dụng, lạnh lùng.
+- Số 9 (Người Nhân Ái): Cho đi, bao dung, lý tưởng cao đẹp, trực giác tốt. Đa tài. Đôi khi mơ mộng, thiếu thực tế.
+- Số 11 (Bậc Thầy Trực Giác): Nhạy cảm tâm linh, truyền cảm hứng mạnh mẽ. Dễ bị căng thẳng thần kinh.
+- Số 22 (Kiến Trúc Sư Đại Tài): Tầm nhìn lớn + Khả năng thực thi của số 4. Tạo ra di sản lớn. Áp lực cao.
+- Số 33 (Bậc Thầy Chữa Lành): Lòng từ bi lớn, hướng thiện. (Hiếm gặp).
+`;
+
+const DISCIPLINE_KNOWLEDGE_BASE = `
+HỆ THỐNG KHEN THƯỞNG VÀ XỬ LÝ VI PHẠM (KỶ LUẬT TÍCH CỰC):
+1. NGUYÊN TẮC 4R:
+- Related (Liên quan): Hình phạt phải liên quan đến hành vi.
+- Respectful (Tôn trọng): Không xúc phạm nhân phẩm.
+- Reasonable (Hợp lý): Cân đối mức độ.
+- Helpful (Hữu ích): Giúp học sinh tiến bộ.
+
+2. CÁC MỨC ĐỘ VI PHẠM & XỬ LÝ:
+- Mức 1 (Nhẹ/Lần đầu): Nhắc nhở bằng mắt/cử chỉ; Thẻ "Học Bù 15 phút"; Thẻ "Ghi Nhớ Kiến Thức".
+- Mức 2 (Trung bình/Tái phạm): Thẻ Vàng (cảnh báo); Viết Nhật Ký Suy Ngẫm; Hoạt động cải thiện lớp học (lau bảng, tưới cây); Hỗ trợ giáo viên.
+- Mức 3 (Nghiêm trọng): Nhiệm vụ cộng đồng; Thẻ Đỏ; Cam kết cải thiện (có phụ huynh ký); Bồi thường thiệt hại.
+
+3. PHƯƠNG PHÁP XỬ LÝ THEO CON SỐ (THẦN SỐ HỌC):
+- Số 1: KHÔNG chỉ trích trước đám đông (giữ thể diện). Giao "nhiệm vụ đặc biệt" sửa sai thay vì phạt. Khen ngợi khả năng lãnh đạo.
+- Số 2: Nhẹ nhàng, riêng tư. Dùng phương pháp "Sandwich" (Khen - Góp ý - Động viên). Khen ngợi sự giúp đỡ bạn bè.
+- Số 3: Biến hình phạt thành trò chơi/thử thách sáng tạo. Khen ngợi trước đám đông (Spotlight).
+- Số 4: Rõ ràng, có quy trình, công bằng. Khen ngợi sự nỗ lực, chi tiết và kết quả cụ thể.
+- Số 5: Cho lựa chọn hình thức phạt. Khen ngợi sự sáng tạo, linh hoạt. Tránh sự nhàm chán.
+- Số 6: Đánh vào tình cảm/trách nhiệm. Khen ngợi lòng tốt, sự quan tâm đến tập thể.
+- Số 7: Cho thời gian riêng suy ngẫm. Khen ngợi tư duy sâu sắc, ý tưởng độc đáo.
+- Số 8: Thẳng thắn, chuyên nghiệp. Khen ngợi năng lực tổ chức, kết quả thực tế. Trao quyền lực/trách nhiệm.
+- Số 9: Gắn với lý tưởng cao đẹp/nhân văn. Khen ngợi lòng nhân ái, sự cống hiến cho cộng đồng.
+`;
 
 /**
  * Wrapper to call Gemini with Fallback Logic
@@ -287,16 +341,161 @@ export const generateStudentReport = async (
     });
 }
 
+export const generatePersonalityAnalysis = async (
+    student: Student,
+    apiKey: string,
+    model: AIModelId
+): Promise<string> => {
+    // Prompt structure designed to return HTML compatible with the "Cards" layout in the UI.
+    const SYSTEM_INSTRUCTION = `
+    Bạn là Chuyên gia Tâm lý Giáo dục & Thần số học (Numerology).
+    Nhiệm vụ: Phân tích sâu sắc về học sinh dựa trên Tên và Ngày sinh (sử dụng hệ thống Thần số học Pitago).
+
+    ${NUMEROLOGY_KNOWLEDGE_BASE}
+
+    QUY TRÌNH XỬ LÝ:
+    1. Chuẩn hóa ngày sinh về định dạng dd/mm/yyyy. Nếu thiếu ngày sinh, hãy giả định dựa trên hành vi (nhưng ghi chú là giả định).
+    2. TÍNH TOÁN (Không cần hiển thị phép tính, chỉ lấy kết quả):
+       - Đường Đời (Life Path)
+       - Sứ Mệnh
+    3. ĐỐI CHIẾU với Kiến thức Thần số học để viết nhận xét cho các mục.
+
+    YÊU CẦU ĐẦU RA:
+    Trả về mã HTML (chỉ các thẻ div, không html/body) hiển thị dạng GRID.
+    Sử dụng Tailwind CSS.
+    Tạo chính xác 10 thẻ (Card):
+    1. TỔNG QUAN TÍNH CÁCH (Nêu rõ Con số chủ đạo)
+    2. PHONG CÁCH HỌC TẬP
+    3. KHIẾU NĂNG LỰC TẬP TRUNG
+    4. ĐỘNG LỰC HỌC TẬP
+    5. CÁCH TIẾP CẬN BÀI TOÁN
+    6. ĐIỂM MẠNH NỔI BẬT
+    7. THÁCH THỨC CẦN KHẮC PHỤC
+    8. PHƯƠNG PHÁP HỌC HIỆU QUẢ
+    9. MÔI TRƯỜNG HỌC TẬP LÝ TƯỞNG
+    10. KẾT LUẬN & KHUYẾN NGHỊ
+
+    Định dạng Card:
+    <div class="bg-white p-4 rounded-xl border border-teal-100 shadow-sm">
+       <div class="flex items-center gap-2 mb-2 text-teal-700 font-bold uppercase text-xs tracking-wider">
+           [Icon] [Tiêu đề]
+       </div>
+       <div class="text-sm text-slate-600 leading-relaxed">
+           [Nội dung phân tích]
+       </div>
+    </div>
+    
+    Lưu ý: Giọng văn sư phạm, tích cực, thấu hiểu, giúp giáo viên có cái nhìn sâu sắc để giáo dục tốt hơn.
+    `;
+
+    const detailedScores = student.detailedScores || {};
+    const scoresText = Object.entries(detailedScores)
+        .map(([subject, score]) => `${subject}: ${score}`)
+        .join(", ");
+
+    const prompt = `
+    Học sinh: ${student.name}
+    Ngày sinh: ${student.dob || 'Chưa rõ (Hãy dùng trực giác phân tích dựa trên tên và hành vi)'}
+    Lớp: ${student.className || 'N/A'}
+    Điểm số: ${scoresText || 'Chưa có dữ liệu chi tiết'}
+    Hành vi: ${student.behavior || 'Không có ghi chú'}
+    
+    Hãy phân tích và trả về HTML Grid 2 cột (class="grid grid-cols-1 md:grid-cols-2 gap-4").
+    `;
+
+    return callGeminiWithFallback(apiKey, model, async (ai, currentModel) => {
+        const response = await ai.models.generateContent({
+            model: currentModel,
+            contents: prompt,
+            config: { systemInstruction: SYSTEM_INSTRUCTION }
+        });
+        return response.text || "Không thể phân tích dữ liệu này.";
+    });
+}
+
+export const generateSolutionForStudent = async (
+    student: Student,
+    analysisHtml: string,
+    problem: string,
+    apiKey: string,
+    model: AIModelId,
+    interactionType: 'reward' | 'violation' | 'other' = 'other'
+): Promise<string> => {
+    
+    const contextInstruction = interactionType === 'reward' 
+        ? "NGỮ CẢNH: GIÁO VIÊN MUỐN KHEN THƯỞNG/ĐỘNG VIÊN HỌC SINH. Hãy đề xuất các hình thức khen thưởng ý nghĩa, tạo động lực dựa trên tính cách."
+        : "NGỮ CẢNH: HỌC SINH CÓ HÀNH VI VI PHẠM/CẦN UỐN NẮN. Hãy đề xuất biện pháp kỷ luật tích cực, giúp học sinh nhận ra lỗi sai mà không bị tổn thương.";
+
+    const SYSTEM_INSTRUCTION = `
+    Bạn là Cố vấn Giáo dục cao cấp (Super Nanny) & Chuyên gia Thần số học.
+    Nhiệm vụ: Đưa ra giải pháp xử lý tình huống sư phạm dựa trên vấn đề giáo viên nêu và đặc điểm Thần số học của học sinh.
+    
+    ${contextInstruction}
+    
+    ${NUMEROLOGY_KNOWLEDGE_BASE}
+    ${DISCIPLINE_KNOWLEDGE_BASE}
+
+    QUY TRÌNH TƯ DUY:
+    1. Xác định Con số chủ đạo (Đường đời) của học sinh dựa trên Ngày sinh.
+    2. Phân tích vấn đề:
+       - Nếu là KHEN THƯỞNG: Học sinh số này thích được khen thế nào? (Vật chất, tinh thần, công khai hay riêng tư?).
+       - Nếu là VI PHẠM: Đang ở Mức độ mấy? Cách tiếp cận nào khiến em ấy phục (Lý lẽ, tình cảm hay trải nghiệm?).
+    3. Tra cứu "Phương pháp xử lý theo con số" để chọn cách tiếp cận phù hợp nhất.
+    4. Xây dựng kịch bản xử lý theo nguyên tắc 4R (Related, Respectful, Reasonable, Helpful).
+
+    OUTPUT FORMAT (Trả về Markdown):
+    
+    **1. Phân tích nguyên nhân & Tâm lý (Theo Thần số học):**
+    - Giải thích tại sao học sinh có hành vi/thành tích này dựa trên con số chủ đạo và tính cách.
+    - Động lực ẩn sâu bên trong là gì?
+    
+    **2. Đề xuất Phương pháp (${interactionType === 'reward' ? 'Khen thưởng sáng tạo' : 'Kỷ luật tích cực'}):**
+    - Đề xuất hình thức cụ thể (VD: ${interactionType === 'reward' ? 'Trao huy hiệu, Thư khen, Voucher' : 'Thẻ vàng, Nhiệm vụ đặc biệt, Viết nhật ký'}).
+    - Tại sao cách này lại hiệu quả với em ấy?
+    
+    **3. Hướng dẫn thực hiện từng bước (Cầm tay chỉ việc):**
+    - Bước 1: Tiếp cận (Nói gì, thái độ ra sao).
+    - Bước 2: Thực hiện hành động.
+    - Bước 3: Theo dõi & Phản hồi sau đó.
+    
+    **4. Mẫu câu thoại gợi ý (Script):**
+    - "Cô rất ấn tượng khi..." (Nếu khen)
+    - "Cô hiểu là con đang cảm thấy..." (Nếu phạt)
+
+    Giọng văn: Đồng cảm sâu sắc với giáo viên, nhưng bênh vực tiềm năng của học sinh. Luôn hướng tới giáo dục tích cực (Positive Discipline).
+    `;
+
+    const prompt = `
+    Học sinh: ${student.name}
+    Ngày sinh: ${student.dob || 'Chưa rõ'}
+    Phân tích tâm lý hiện có: ${analysisHtml.replace(/<[^>]*>?/gm, '').substring(0, 500)}...
+    
+    VẤN ĐỀ CẦN XỬ LÝ (${interactionType === 'reward' ? 'KHEN THƯỞNG' : 'VI PHẠM'}): "${problem}"
+    
+    Hãy đưa ra giải pháp chi tiết.
+    `;
+
+    return callGeminiWithFallback(apiKey, model, async (ai, currentModel) => {
+        const response = await ai.models.generateContent({
+            model: currentModel,
+            contents: prompt,
+            config: { systemInstruction: SYSTEM_INSTRUCTION }
+        });
+        return response.text || "Chưa tìm ra giải pháp phù hợp.";
+    });
+}
+
 export const extractStudentListFromFiles = async (
     fileData: string, 
     mimeType: string,
-    apiKey: string,
+    apiKey: string, 
     model: AIModelId
 ): Promise<Student[]> => {
     const SYSTEM_INSTRUCTION = `
-    Trích xuất danh sách học sinh và điểm số từ dữ liệu (Ảnh/PDF/Excel/CSV) thành JSON Array.
-    Mỗi phần tử: { name, className, dob, detailedScores: { Toan: number... }, behavior, progress }.
-    Chỉ trả về JSON.
+    Trích xuất danh sách học sinh từ file (Excel/PDF/Image).
+    Quan trọng: Cần lấy NGÀY SINH (DOB) và định dạng chuẩn dd/mm/yyyy.
+    Output JSON Array: { name, className, dob, detailedScores: {}, behavior }.
+    Nếu không có ngày sinh, để trống.
     `;
 
     const parts = [];
@@ -307,8 +506,6 @@ export const extractStudentListFromFiles = async (
         parts.push({ text: "Trích xuất danh sách học sinh." });
     }
 
-    // Extraction requires smart models, prefer Pro if available/fallback mechanism allows, but respect input
-    // Note: Gemini 1.5 Flash is good for this, using passed model might be 3.0-flash which is also good.
     return callGeminiWithFallback(apiKey, model, async (ai, currentModel) => {
         const response = await ai.models.generateContent({
             model: currentModel,
@@ -325,7 +522,7 @@ export const extractStudentListFromFiles = async (
         const data = JSON.parse(cleanJson);
         
         return data.map((item: any, idx: number) => ({
-            id: `extracted-${idx}`,
+            id: `extracted-${idx}-${Date.now()}`,
             name: item.name || `Học sinh ${idx+1}`,
             className: item.className || '',
             dob: item.dob || '',
@@ -333,5 +530,226 @@ export const extractStudentListFromFiles = async (
             behavior: item.behavior || '',
             progress: item.progress || '',
         }));
+    });
+}
+
+/**
+ * Export Analysis to Docx with beautiful formatting
+ */
+export const exportStudentAnalysesToDocx = async (
+    students: Student[],
+    analysisResults: Record<string, string>,
+    className: string
+) => {
+    // Helper to strip HTML tags for Word
+    const stripHtml = (html: string) => {
+        const tmp = document.createElement("DIV");
+        tmp.innerHTML = html;
+        // Logic to extract text meaningfully from the Cards format we created
+        // We look for the Title (in uppercase usually in our prompt) and the Content
+        // But for simplicity in DOCX, we will just grab text content and try to format headers
+        return tmp.textContent || "";
+    };
+
+    // Advanced Parser to convert HTML Grid to Word Tables/Paragraphs
+    const parseAnalysisToDocxNodes = (html: string) => {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        const cards = Array.from(doc.querySelectorAll('div.bg-white')); // Select our card divs
+
+        const nodes: any[] = [];
+
+        cards.forEach(card => {
+            const titleEl = card.querySelector('.font-bold');
+            const contentEl = card.querySelector('.text-slate-600');
+            
+            const title = titleEl?.textContent?.trim() || "Mục phân tích";
+            const content = contentEl?.textContent?.trim() || "";
+
+            nodes.push(
+                new Paragraph({
+                    children: [
+                        new TextRun({ text: "• " + title, bold: true, color: "008080", size: 24 }),
+                    ],
+                    spacing: { before: 100 }
+                }),
+                new Paragraph({
+                    children: [new TextRun({ text: content, size: 22 })],
+                    spacing: { after: 100 }
+                })
+            );
+        });
+
+        return nodes;
+    };
+
+    const studentSections = students.filter(s => analysisResults[s.id]).map(student => {
+        const analysisNodes = parseAnalysisToDocxNodes(analysisResults[student.id]);
+
+        return [
+            // Student Header Box
+            new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                borders: {
+                    top: { style: BorderStyle.SINGLE, size: 12, color: "008080" },
+                    bottom: { style: BorderStyle.SINGLE, size: 12, color: "008080" },
+                    left: { style: BorderStyle.SINGLE, size: 12, color: "008080" },
+                    right: { style: BorderStyle.SINGLE, size: 12, color: "008080" },
+                },
+                rows: [
+                    new TableRow({
+                        children: [
+                            new TableCell({
+                                children: [
+                                    new Paragraph({
+                                        children: [new TextRun({ text: student.name.toUpperCase(), bold: true, size: 32, color: "FFFFFF" })],
+                                        alignment: AlignmentType.CENTER
+                                    }),
+                                    new Paragraph({
+                                        children: [new TextRun({ text: `Ngày sinh: ${student.dob || 'N/A'}`, color: "E0F2F1", size: 20 })],
+                                        alignment: AlignmentType.CENTER
+                                    })
+                                ],
+                                shading: { fill: "008080", type: ShadingType.CLEAR, color: "auto" },
+                                verticalAlign: "center",
+                                margins: { top: 100, bottom: 100, left: 100, right: 100 }
+                            })
+                        ]
+                    })
+                ]
+            }),
+            // Spacing
+            new Paragraph({ text: "", spacing: { after: 200 } }),
+            
+            // Content Container (Visual Border)
+            new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                borders: {
+                    top: { style: BorderStyle.DOTTED, size: 6, color: "CCCCCC" },
+                    bottom: { style: BorderStyle.DOTTED, size: 6, color: "CCCCCC" },
+                    left: { style: BorderStyle.DOTTED, size: 6, color: "CCCCCC" },
+                    right: { style: BorderStyle.DOTTED, size: 6, color: "CCCCCC" },
+                },
+                rows: [
+                    new TableRow({
+                        children: [
+                            new TableCell({
+                                children: analysisNodes,
+                                margins: { top: 200, bottom: 200, left: 200, right: 200 }
+                            })
+                        ]
+                    })
+                ]
+            }),
+            // Page Break
+            new Paragraph({
+                children: [],
+                pageBreakBefore: true
+            })
+        ];
+    }).flat();
+
+    const doc = new Document({
+        sections: [{
+            properties: {},
+            children: [
+                new Paragraph({
+                    children: [new TextRun({ text: `BÁO CÁO PHÂN TÍCH TÂM LÝ HỌC SINH - LỚP ${className.toUpperCase()}`, bold: true, size: 40, color: "008080" })],
+                    alignment: AlignmentType.CENTER,
+                    spacing: { after: 800 }
+                }),
+                ...studentSections
+            ],
+        }],
+    });
+
+    Packer.toBlob(doc).then(blob => {
+        saveAs(blob, `Phan_Tich_Tam_Ly_Lop_${className || 'Moi'}.docx`);
+    });
+}
+
+/**
+ * Export specific problem solution to Docx
+ */
+export const exportSolutionToDocx = async (
+    studentName: string,
+    problem: string,
+    solution: string
+) => {
+    // Parse Markdown bolding simply
+    const paragraphs = solution.split('\n').map(line => {
+        const parts = line.split(/(\*\*.*?\*\*)/g); 
+        const children = parts.map(part => {
+            if (part.startsWith('**') && part.endsWith('**')) {
+                return new TextRun({ text: part.replace(/\*\*/g, ''), bold: true });
+            }
+            return new TextRun({ text: part });
+        });
+        
+        return new Paragraph({
+            children: children,
+            spacing: { after: 120 } 
+        });
+    });
+
+    const doc = new Document({
+        sections: [{
+            properties: {},
+            children: [
+                new Paragraph({
+                    children: [new TextRun({ text: "GỢI Ý XỬ LÝ TÌNH HUỐNG SƯ PHẠM", bold: true, size: 32, color: "2E74B5" })],
+                    alignment: AlignmentType.CENTER,
+                    spacing: { after: 400 }
+                }),
+                new Paragraph({
+                    children: [
+                        new TextRun({ text: "Học sinh: ", bold: true }),
+                        new TextRun({ text: studentName })
+                    ],
+                    spacing: { after: 200 }
+                }),
+                 new Paragraph({
+                    children: [
+                        new TextRun({ text: "Vấn đề cần xử lý: ", bold: true, color: "C00000" }),
+                        new TextRun({ text: problem, italics: true })
+                    ],
+                    spacing: { after: 400 }
+                }),
+                new Table({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    borders: {
+                        top: { style: BorderStyle.SINGLE, size: 6, color: "CCCCCC" },
+                        bottom: { style: BorderStyle.SINGLE, size: 6, color: "CCCCCC" },
+                        left: { style: BorderStyle.SINGLE, size: 6, color: "CCCCCC" },
+                        right: { style: BorderStyle.SINGLE, size: 6, color: "CCCCCC" },
+                    },
+                    rows: [
+                        new TableRow({
+                            children: [
+                                new TableCell({
+                                    children: [
+                                        new Paragraph({
+                                            children: [new TextRun({ text: "GIẢI PHÁP TỪ CHUYÊN GIA AI", bold: true, color: "2E74B5" })],
+                                            spacing: { after: 200 }
+                                        }),
+                                        ...paragraphs
+                                    ],
+                                    margins: { top: 200, bottom: 200, left: 200, right: 200 }
+                                })
+                            ]
+                        })
+                    ]
+                }),
+                new Paragraph({
+                    children: [new TextRun({ text: "Được tạo bởi Teacher's Heart App", italics: true, size: 16, color: "888888" })],
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 400 }
+                })
+            ],
+        }],
+    });
+
+    Packer.toBlob(doc).then(blob => {
+        saveAs(blob, `Giai_Phap_${studentName.replace(/\s+/g, '_')}.docx`);
     });
 }

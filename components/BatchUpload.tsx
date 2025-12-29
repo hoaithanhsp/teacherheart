@@ -7,7 +7,7 @@ import { generateEmailContent, generateStudentReport, extractStudentListFromFile
 import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, AlignmentType, BorderStyle } from 'docx';
 import { useApiKey } from '../contexts/ApiKeyContext';
 import { useAuth } from '../contexts/AuthContext';
-import { saveAs } from 'file-saver';
+import saveAs from 'file-saver';
 
 interface BatchUploadProps {
     onBatchComplete: (emails: GeneratedEmail[]) => void;
@@ -331,12 +331,7 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
         });
 
         Packer.toBlob(doc).then(blob => {
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `Nhan_Xet_Lop_${new Date().toISOString().slice(0,10)}.docx`;
-            a.click();
-            window.URL.revokeObjectURL(url);
+            saveAs(blob, `Nhan_Xet_Lop_${new Date().toISOString().slice(0,10)}.docx`);
         });
     };
 
