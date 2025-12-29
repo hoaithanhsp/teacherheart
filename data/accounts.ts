@@ -23,5 +23,11 @@ export const ACCOUNTS = [
         password: "12345",
         fullName: "Cô Võ Thị Thu Hằng",
         expiry: "VIP"
+    },
+    {
+        username: "0962299897",
+        password: "12345",
+        fullName: "Thầy Nguyễn Đức Mạnh",
+        expiry: "VIP"
     }
 ];
