@@ -59,6 +59,21 @@ HỆ THỐNG KHEN THƯỞNG VÀ XỬ LÝ VI PHẠM (KỶ LUẬT TÍCH CỰC):
 - Số 9: Gắn với lý tưởng cao đẹp/nhân văn. Khen ngợi lòng nhân ái, sự cống hiến cho cộng đồng.
 `;
 
+const formatGeminiError = (error: any): string => {
+    let msg = error.message || JSON.stringify(error);
+    if (msg.includes('429') || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED')) {
+        return "⚠️ Hết lượt sử dụng miễn phí (Quota Exceeded). Vui lòng chờ 1-2 phút rồi thử lại, hoặc đổi API Key khác.";
+    }
+    if (msg.includes('400') || msg.includes('API key')) {
+        return "⚠️ API Key không hợp lệ hoặc đã hết hạn.";
+    }
+    if (msg.includes('503') || msg.includes('overloaded')) {
+        return "⚠️ Server Google đang quá tải. Hãy thử lại sau.";
+    }
+    // Truncate long error messages
+    return "Lỗi kết nối AI: " + (msg.length > 100 ? msg.substring(0, 100) + "..." : msg);
+};
+
 /**
  * Wrapper to call Gemini with Fallback Logic
  */
@@ -77,7 +92,7 @@ async function callGeminiWithFallback(
 
     for (const model of modelsToTry) {
         try {
-            console.log(`Trying model: ${model}...`);
+            // console.log(`Trying model: ${model}...`);
             const ai = new GoogleGenAI({ apiKey: apiKey });
             const result = await apiCall(ai, model);
             return result; // Success!
@@ -85,18 +100,22 @@ async function callGeminiWithFallback(
             console.warn(`Model ${model} failed:`, error);
             lastError = error;
 
-            // If error is related to Invalid Key (400/401), stop immediately. Don't retry.
+            // Check specifically for Quota/Key errors to fail fast or handle specific logic
+            const msg = error.message || JSON.stringify(error);
             const status = error?.status || error?.response?.status;
-            if (status === 400 || status === 401 || (error.message && error.message.includes('API key'))) {
-                 throw new Error(`API Key không hợp lệ (${status}). Vui lòng kiểm tra lại.`);
+            
+            // If Invalid Key, stop immediately
+            if (status === 400 || status === 401 || msg.includes('API key')) {
+                 throw new Error(formatGeminiError(error));
             }
             
-            // Continue to next model if it's a server error or rate limit (429, 5xx)
+            // If Quota exceeded (429), we can try other models, but usually quota is per project/key.
+            // However, different models might have different quotas or tiers. We continue loop.
         }
     }
 
     // If all failed
-    throw lastError || new Error("Tất cả các model đều gặp lỗi. Vui lòng thử lại sau.");
+    throw new Error(formatGeminiError(lastError));
 }
 
 const getToneInstruction = (tone: string, custom?: string): string => {
