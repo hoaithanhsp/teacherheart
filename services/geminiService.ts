@@ -60,17 +60,25 @@ HỆ THỐNG KHEN THƯỞNG VÀ XỬ LÝ VI PHẠM (KỶ LUẬT TÍCH CỰC):
 `;
 
 const formatGeminiError = (error: any): string => {
-    let msg = error.message || JSON.stringify(error);
-    if (msg.includes('429') || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED')) {
+    let msg = "";
+    if (typeof error === 'string') msg = error;
+    else if (error.message) msg = error.message;
+    else msg = JSON.stringify(error);
+    
+    // Normalize case
+    const lowerMsg = msg.toLowerCase();
+
+    if (lowerMsg.includes('429') || lowerMsg.includes('quota') || lowerMsg.includes('resource_exhausted')) {
         return "⚠️ Hết lượt sử dụng miễn phí (Quota Exceeded). Vui lòng chờ 1-2 phút rồi thử lại, hoặc đổi API Key khác.";
     }
-    if (msg.includes('400') || msg.includes('API key')) {
-        return "⚠️ API Key không hợp lệ hoặc đã hết hạn.";
+    if (lowerMsg.includes('400') || lowerMsg.includes('api key') || lowerMsg.includes('invalid_argument')) {
+        return "⚠️ API Key không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra lại trong Cài đặt.";
     }
-    if (msg.includes('503') || msg.includes('overloaded')) {
-        return "⚠️ Server Google đang quá tải. Hãy thử lại sau.";
+    if (lowerMsg.includes('503') || lowerMsg.includes('overloaded') || lowerMsg.includes('unavailable')) {
+        return "⚠️ Server Google đang quá tải. Hãy thử lại sau giây lát.";
     }
-    // Truncate long error messages
+    
+    // Truncate long error messages for display
     return "Lỗi kết nối AI: " + (msg.length > 100 ? msg.substring(0, 100) + "..." : msg);
 };
 
@@ -102,10 +110,11 @@ async function callGeminiWithFallback(
 
             // Check specifically for Quota/Key errors to fail fast or handle specific logic
             const msg = error.message || JSON.stringify(error);
+            const lowerMsg = msg.toLowerCase();
             const status = error?.status || error?.response?.status;
             
             // If Invalid Key, stop immediately
-            if (status === 400 || status === 401 || msg.includes('API key')) {
+            if (status === 400 || status === 401 || lowerMsg.includes('api key')) {
                  throw new Error(formatGeminiError(error));
             }
             
@@ -770,5 +779,62 @@ export const exportSolutionToDocx = async (
 
     Packer.toBlob(doc).then(blob => {
         saveAs(blob, `Giai_Phap_${studentName.replace(/\s+/g, '_')}.docx`);
+    });
+}
+
+/**
+ * Export Zalo Message to Word
+ */
+export const exportZaloToDocx = async (title: string, content: string) => {
+    const paragraphs = content.split('\n').map(line => {
+        return new Paragraph({
+            children: [new TextRun({ text: line })],
+            spacing: { after: 120 } 
+        });
+    });
+
+    const doc = new Document({
+        sections: [{
+            properties: {},
+            children: [
+                new Paragraph({
+                    children: [new TextRun({ text: "THÔNG BÁO ZALO", bold: true, size: 32, color: "008080" })],
+                    alignment: AlignmentType.CENTER,
+                    spacing: { after: 400 }
+                }),
+                 new Paragraph({
+                    children: [
+                        new TextRun({ text: "Chủ đề: ", bold: true }),
+                        new TextRun({ text: title, italics: true })
+                    ],
+                    spacing: { after: 200 }
+                }),
+                new Table({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    borders: {
+                        top: { style: BorderStyle.SINGLE, size: 6, color: "CCCCCC" },
+                        bottom: { style: BorderStyle.SINGLE, size: 6, color: "CCCCCC" },
+                        left: { style: BorderStyle.SINGLE, size: 6, color: "CCCCCC" },
+                        right: { style: BorderStyle.SINGLE, size: 6, color: "CCCCCC" },
+                    },
+                    rows: [
+                        new TableRow({
+                            children: [
+                                new TableCell({
+                                    children: [
+                                        ...paragraphs
+                                    ],
+                                    margins: { top: 200, bottom: 200, left: 200, right: 200 }
+                                })
+                            ]
+                        })
+                    ]
+                })
+            ],
+        }],
+    });
+
+    Packer.toBlob(doc).then(blob => {
+        saveAs(blob, `Tin_Nhan_Zalo_${new Date().toISOString().slice(0,10)}.docx`);
     });
 }

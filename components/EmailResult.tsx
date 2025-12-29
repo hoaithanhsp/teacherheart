@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GeneratedEmail, AppMode } from '../types';
-import { Copy, CheckCircle, RefreshCcw, Mail, Save, FileSpreadsheet, PlusCircle, MessageCircle } from 'lucide-react';
+import { Copy, CheckCircle, RefreshCcw, Mail, Save, FileSpreadsheet, PlusCircle, MessageCircle, FileText } from 'lucide-react';
+import { exportZaloToDocx } from '../services/geminiService';
 
 interface EmailResultProps {
   emailData: GeneratedEmail | null;
@@ -31,6 +32,10 @@ const EmailResult: React.FC<EmailResultProps> = ({ emailData, onReset, mode }) =
   const handleSaveDraft = () => {
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
+  };
+
+  const handleDownloadZaloWord = () => {
+      exportZaloToDocx(emailData.subject, emailData.body);
   };
 
   const handleSendNow = () => {
@@ -108,13 +113,24 @@ const EmailResult: React.FC<EmailResultProps> = ({ emailData, onReset, mode }) =
                     {isZalo ? 'Mở Zalo' : 'Gửi ngay'}
                 </button>
 
-                <button 
-                    onClick={handleSaveDraft}
-                    className="flex-1 xl:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50 hover:border-slate-300 transition"
-                >
-                    {saved ? <CheckCircle size={16} className="text-green-600"/> : <Save size={16} />}
-                    {saved ? "Đã lưu!" : "Lưu nháp"}
-                </button>
+                {/* Conditional Button: Download Word for Zalo, Save Draft for others */}
+                {isZalo ? (
+                    <button 
+                        onClick={handleDownloadZaloWord}
+                        className="flex-1 xl:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50 hover:border-slate-300 transition"
+                    >
+                        <FileText size={16} />
+                        Tải Word
+                    </button>
+                ) : (
+                    <button 
+                        onClick={handleSaveDraft}
+                        className="flex-1 xl:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50 hover:border-slate-300 transition"
+                    >
+                        {saved ? <CheckCircle size={16} className="text-green-600"/> : <Save size={16} />}
+                        {saved ? "Đã lưu!" : "Lưu nháp"}
+                    </button>
+                )}
                 
                 <button 
                     onClick={onReset}

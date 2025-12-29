@@ -259,7 +259,7 @@ const AppContent: React.FC = () => {
                                 {/* QR Code Placeholder/Generator */}
                                 <div className="w-48 h-48 bg-white p-2 rounded-xl shadow-inner border border-slate-200 flex items-center justify-center overflow-hidden relative group cursor-pointer" title="Quét mã để thanh toán">
                                     <img 
-                                        src="https://img.vietqr.io/image/momo-0348296773-compact.jpg?amount=49000&addInfo=SDT Thay Co GVCN&accountName=Tran Hoai Thanh"
+                                        src="https://img.vietqr.io/image/momo-0348296773-compact.jpg?amount=49000&addInfo=SDT%20Thay%20Co%20GVCN&accountName=Tran%20Hoai%20Thanh"
                                         alt="QR Code MoMo"
                                         className="w-full h-full object-contain"
                                         onError={(e) => {
