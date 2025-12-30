@@ -3,6 +3,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { Student, GeneratedEmail, GenerationConfig, ZaloConfig, AIModelId } from "../types";
 import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, AlignmentType, BorderStyle, ShadingType } from 'docx';
 import saveAs from 'file-saver';
+import { COMMITTEE_ROLES, SEATING_STRATEGIES } from "../data/advancedManagementData";
 
 // Fallback chain: Default -> Pro -> Backup
 const FALLBACK_CHAIN: AIModelId[] = ['gemini-3-flash-preview', 'gemini-3-pro-preview', 'gemini-2.5-flash'];
@@ -510,6 +511,200 @@ export const generateSolutionForStudent = async (
             config: { systemInstruction: SYSTEM_INSTRUCTION }
         });
         return response.text || "Chưa tìm ra giải pháp phù hợp.";
+    });
+}
+
+// --- NEW FUNCTIONS FOR ADVANCED MODULES ---
+
+export const generateClassCommitteeSuggestion = async (
+    students: Student[],
+    apiKey: string,
+    model: AIModelId
+): Promise<string> => {
+    const SYSTEM_INSTRUCTION = `
+    Bạn là chuyên gia Tổ chức lớp học.
+    Nhiệm vụ: Đề xuất Ban Cán Sự Lớp dựa trên danh sách học sinh và Ngày sinh (để tính Thần số học).
+    
+    ${NUMEROLOGY_KNOWLEDGE_BASE}
+
+    QUY TẮC CHỌN NGƯỜI:
+    - Lớp trưởng: Số 1, 8 (Lãnh đạo, quyết đoán).
+    - Bí thư/Lao động: Số 2, 6, 9 (Kết nối, chăm sóc).
+    - Văn thể/Truyền thông: Số 3, 5 (Sáng tạo, hoạt ngôn).
+    - Học tập/Thư ký: Số 4, 7 (Logic, chi tiết).
+
+    INPUT: Danh sách JSON (Tên, Ngày sinh, Điểm/Hạnh kiểm).
+    
+    OUTPUT: Trả về mã HTML bảng phân công (Table).
+    - Cột: Vị trí, Học sinh đề cử, Lý do phù hợp (Dựa trên số chủ đạo).
+    - Phong cách: Trang trọng, rõ ràng.
+    `;
+
+    const simplifiedStudents = students.map(s => ({
+        name: s.name,
+        dob: s.dob,
+        academic: s.score || 'N/A'
+    })).slice(0, 50); // Limit to avoid token overflow
+
+    const prompt = `Danh sách học sinh: ${JSON.stringify(simplifiedStudents)}. Hãy đề xuất ban cán sự.`;
+
+    return callGeminiWithFallback(apiKey, model, async (ai, currentModel) => {
+        const response = await ai.models.generateContent({
+            model: currentModel,
+            contents: prompt,
+            config: { systemInstruction: SYSTEM_INSTRUCTION }
+        });
+        return response.text || "Không thể đề xuất.";
+    });
+}
+
+export const generateSeatingArrangementSuggestion = async (
+    students: Student[],
+    apiKey: string,
+    model: AIModelId,
+    strategyType: string
+): Promise<string> => {
+     const SYSTEM_INSTRUCTION = `
+    Bạn là chuyên gia sắp xếp lớp học.
+    Nhiệm vụ: Gợi ý sơ đồ chỗ ngồi dựa trên danh sách học sinh và chiến lược được chọn.
+    
+    CHIẾN LƯỢC: ${strategyType}
+    ${NUMEROLOGY_KNOWLEDGE_BASE}
+
+    INPUT: Danh sách JSON.
+    OUTPUT: Trả về mã HTML mô tả sơ đồ (Có thể dùng Table hoặc Grid div).
+    - Chia lớp thành các Tổ/Nhóm.
+    - Giải thích ngắn gọn tại sao xếp bạn A ngồi cạnh bạn B (VD: Số 1 ngồi cạnh số 5 để bổ trợ...).
+    `;
+
+    const simplifiedStudents = students.map(s => ({
+        name: s.name,
+        dob: s.dob,
+        info: s.behavior || s.score
+    })).slice(0, 40);
+
+    const prompt = `Danh sách học sinh: ${JSON.stringify(simplifiedStudents)}. Hãy xếp chỗ ngồi.`;
+
+    return callGeminiWithFallback(apiKey, model, async (ai, currentModel) => {
+        const response = await ai.models.generateContent({
+            model: currentModel,
+            contents: prompt,
+            config: { systemInstruction: SYSTEM_INSTRUCTION }
+        });
+        return response.text || "Không thể xếp chỗ.";
+    });
+}
+
+export const generateDisciplinePlan = async (
+    studentName: string,
+    studentDob: string,
+    violation: string,
+    apiKey: string,
+    model: AIModelId
+): Promise<string> => {
+    const SYSTEM_INSTRUCTION = `
+    Bạn là Chuyên gia Tâm lý Học đường và Kỷ luật Tích cực.
+    Nhiệm vụ: Xây dựng quy trình xử lý vi phạm Nề nếp cho một học sinh cụ thể.
+
+    ${NUMEROLOGY_KNOWLEDGE_BASE}
+    ${DISCIPLINE_KNOWLEDGE_BASE}
+
+    INPUT: Tên HS, Ngày sinh, Hành vi vi phạm.
+
+    YÊU CẦU XỬ LÝ:
+    1. Xác định Số Đường Đời của HS từ Ngày sinh.
+    2. Xác định Độ tuổi/Cấp học dựa trên Năm sinh (So với năm hiện tại). 
+       - Nếu Tiểu học: Tiếp cận nhẹ nhàng, dỗ dành, làm gương.
+       - Nếu THCS: Nghiêm khắc hơn nhưng tôn trọng cá tính.
+       - Nếu THPT: Tôn trọng như người lớn, đánh vào trách nhiệm và tương lai.
+    3. Phân tích hành vi vi phạm dựa trên đặc điểm Thần số học và Độ tuổi.
+    4. Đưa ra quy trình xử lý 3 bước (Ghi nhận -> Phân tích -> Xử lý).
+
+    OUTPUT FORMAT (Trả về HTML):
+    - Sử dụng các thẻ div với class Tailwind CSS để trình bày đẹp mắt (Card, Timeline, Highlight box).
+    - Nội dung gồm:
+      - **Phân tích nhanh**: (Số chủ đạo, Đặc điểm tâm lý liên quan đến lỗi vi phạm).
+      - **Ma trận xử lý đề xuất**: (Mức độ hiện tại, Hình thức xử lý phù hợp nhất).
+      - **Kịch bản giao tiếp (Script)**: Những câu nói "chạm" đến tâm lý học sinh này nhất.
+      - **Lời khuyên cho GVCN**: Cách tiếp cận để học sinh "Tâm phục khẩu phục".
+
+    Lưu ý: Không trả về Markdown, chỉ trả về HTML nội dung (không bao gồm thẻ html/body).
+    `;
+
+    const prompt = `
+    Học sinh: ${studentName}
+    Ngày sinh: ${studentDob}
+    Hành vi vi phạm: ${violation}
+    
+    Hãy lập kế hoạch xử lý chi tiết.
+    `;
+
+    return callGeminiWithFallback(apiKey, model, async (ai, currentModel) => {
+        const response = await ai.models.generateContent({
+            model: currentModel,
+            contents: prompt,
+            config: { systemInstruction: SYSTEM_INSTRUCTION }
+        });
+        return response.text || "Không thể tạo quy trình.";
+    });
+}
+
+export const generateSpecialSituationPlan = async (
+    studentName: string,
+    studentDob: string,
+    situation: string,
+    apiKey: string,
+    model: AIModelId
+): Promise<string> => {
+    const SYSTEM_INSTRUCTION = `
+    Bạn là Chuyên gia Tâm lý Khủng hoảng và Cố vấn Giáo dục.
+    Nhiệm vụ: Đưa ra quy trình xử lý tình huống ĐẶC BIỆT NGHIÊM TRỌNG (Crisis Management).
+
+    ${NUMEROLOGY_KNOWLEDGE_BASE}
+
+    INPUT: Tên HS, Ngày sinh, Tình huống (VD: Trộm cắp, Bạo lực, Bỏ nhà, Vi phạm pháp luật...).
+
+    QUY TẮC AN TOÀN & ĐẠO ĐỨC:
+    - Đặt sự an toàn của học sinh lên hàng đầu.
+    - Tuân thủ quy định pháp luật và quy chế nhà trường.
+    - Bảo mật thông tin học sinh (trong quy trình xử lý).
+
+    YÊU CẦU XỬ LÝ:
+    1. Xác định Số Đường Đời & Đặc điểm tâm lý cốt lõi.
+    2. Đánh giá mức độ nghiêm trọng và rủi ro (Risk Assessment).
+    3. Đề xuất Quy trình xử lý khẩn cấp (Immediate Action) và Lâu dài (Long-term Support).
+    4. Gợi ý cách trao đổi với Phụ huynh và các bên liên quan (Công an, BGH, Chuyên gia tâm lý).
+
+    OUTPUT FORMAT (Trả về HTML):
+    - Sử dụng Tailwind CSS (Warning alerts, Steps, Badge).
+    - Cấu trúc:
+      - 🚨 **Đánh giá rủi ro**: Mức độ nghiêm trọng, các nguy cơ tiềm ẩn.
+      - 🧠 **Phân tích Tâm lý (Thần số)**: Tại sao em lại hành động như vậy? (Gốc rễ vấn đề).
+      - 🛡️ **Quy trình xử lý (Từng bước)**: 
+        1. Ổn định tình hình/An toàn.
+        2. Thu thập thông tin.
+        3. Phối hợp gia đình/nhà trường.
+        4. Biện pháp giáo dục/răn đe/hỗ trợ.
+      - 💬 **Kịch bản đối thoại khéo léo**: Với HS, với Phụ huynh.
+
+    Lưu ý: Giọng văn bình tĩnh, chuyên nghiệp, thấu cảm nhưng cương quyết.
+    `;
+
+    const prompt = `
+    Học sinh: ${studentName}
+    Ngày sinh: ${studentDob}
+    Tình huống nghiêm trọng: ${situation}
+    
+    Hãy lập kế hoạch xử lý khủng hoảng.
+    `;
+
+    return callGeminiWithFallback(apiKey, model, async (ai, currentModel) => {
+        const response = await ai.models.generateContent({
+            model: currentModel,
+            contents: prompt,
+            config: { systemInstruction: SYSTEM_INSTRUCTION }
+        });
+        return response.text || "Không thể tạo quy trình.";
     });
 }
 
