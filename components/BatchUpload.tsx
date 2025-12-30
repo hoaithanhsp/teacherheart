@@ -1,8 +1,8 @@
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { Student, GeneratedEmail, GenerationConfig } from '../types';
-import { Upload, FileSpreadsheet, Play, Check, AlertCircle, Loader2, Download, SlidersHorizontal, FileText, File, FileType, CheckCircle as IconCheckCircle, XCircle } from 'lucide-react';
+import { Upload, FileSpreadsheet, Play, Check, AlertCircle, Loader2, Download, SlidersHorizontal, FileText, File, FileType, CheckCircle as IconCheckCircle, XCircle, ArrowRight, Sparkles, Table as TableIcon, BrainCircuit, Lightbulb, Target } from 'lucide-react';
 import { generateEmailContent, generateStudentReport, extractStudentListFromFiles } from '../services/geminiService';
 import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, AlignmentType, BorderStyle } from 'docx';
 import { useApiKey } from '../contexts/ApiKeyContext';
@@ -23,6 +23,7 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
     const [generatedEmails, setGeneratedEmails] = useState<GeneratedEmail[]>([]);
     const [generatedReports, setGeneratedReports] = useState<{id: string, report: string, status: 'success'|'error', error?: string}[]>([]);
     const [error, setError] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Global config for the batch
     const [config, setConfig] = useState<GenerationConfig>({
@@ -335,6 +336,172 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
         });
     };
 
+    // --- LANDING VIEW (Empty State) ---
+    const renderLandingView = () => (
+        <div className="flex flex-col gap-8 animate-fade-in-up">
+            {/* HERO SECTION */}
+            <div className="bg-gradient-to-r from-teal-600 to-teal-500 rounded-3xl p-8 md:p-10 text-white shadow-xl shadow-teal-200/50 relative overflow-hidden">
+                {/* Background Decor */}
+                <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
+                <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none"></div>
+
+                <div className="relative z-10 max-w-3xl">
+                    <h2 className="text-3xl md:text-4xl font-bold mb-4 tracking-tight">
+                        Khám phá "Bản đồ Tâm lý" Học sinh
+                    </h2>
+                    <p className="text-teal-50 text-lg mb-8 leading-relaxed max-w-2xl">
+                        Tải lên danh sách (Excel/PDF) có Ngày Sinh. AI sẽ tính toán các chỉ số Thần số học và đưa ra lời khuyên giáo dục sâu sắc cho từng em.
+                    </p>
+                    
+                    <button 
+                        onClick={() => fileInputRef.current?.click()}
+                        className="bg-white text-teal-700 hover:bg-teal-50 px-8 py-3.5 rounded-xl font-bold shadow-lg transition-all transform hover:scale-105 flex items-center gap-2 group"
+                    >
+                        {analyzingFile ? <Loader2 className="animate-spin" /> : <Upload size={20} />}
+                        <span>Tải danh sách học sinh ngay</span>
+                        <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform"/>
+                    </button>
+                    <input 
+                        ref={fileInputRef}
+                        type="file" 
+                        className="hidden" 
+                        accept=".xlsx, .xls, .pdf, .docx, .doc" 
+                        onChange={handleFileUpload}
+                        disabled={analyzingFile}
+                    />
+                </div>
+            </div>
+
+            {/* INSTRUCTION & DEMO GRID */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                
+                {/* CARD 1: INPUT SAMPLE */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2 bg-green-100 text-green-600 rounded-lg">
+                            <FileSpreadsheet size={24} />
+                        </div>
+                        <div>
+                            <h3 className="font-bold text-slate-800 text-lg">1. Mẫu Excel nhập vào</h3>
+                            <p className="text-slate-500 text-sm">Chỉ cần 4 cột đơn giản: STT, Họ tên, Ngày sinh, Lớp</p>
+                        </div>
+                    </div>
+
+                    <div className="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
+                        <div className="bg-green-50 px-4 py-2 border-b border-green-100 flex justify-between items-center">
+                            <span className="text-xs font-bold text-green-700 uppercase tracking-wider">Mẫu Excel nhập vào</span>
+                        </div>
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="bg-white border-b border-slate-100 text-slate-500">
+                                    <th className="px-4 py-3 font-semibold text-left w-12">STT</th>
+                                    <th className="px-4 py-3 font-semibold text-left">Họ và tên</th>
+                                    <th className="px-4 py-3 font-semibold text-center">Ngày sinh</th>
+                                    <th className="px-4 py-3 font-semibold text-center">Lớp</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                <tr>
+                                    <td className="px-4 py-2.5 text-slate-400">1</td>
+                                    <td className="px-4 py-2.5 font-medium text-slate-700">Nguyễn Minh Khang</td>
+                                    <td className="px-4 py-2.5 text-center text-slate-600">11/02/2010</td>
+                                    <td className="px-4 py-2.5 text-center text-slate-600">10A</td>
+                                </tr>
+                                <tr>
+                                    <td className="px-4 py-2.5 text-slate-400">2</td>
+                                    <td className="px-4 py-2.5 font-medium text-slate-700">Hà Văn Thắng</td>
+                                    <td className="px-4 py-2.5 text-center text-slate-600">12/03/2010</td>
+                                    <td className="px-4 py-2.5 text-center text-slate-600">10A</td>
+                                </tr>
+                                <tr>
+                                    <td className="px-4 py-2.5 text-slate-400">3</td>
+                                    <td className="px-4 py-2.5 font-medium text-slate-700">...</td>
+                                    <td className="px-4 py-2.5 text-center text-slate-600">...</td>
+                                    <td className="px-4 py-2.5 text-center text-slate-600">...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {/* CARD 2: OUTPUT PREVIEW */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2 bg-teal-100 text-teal-600 rounded-lg">
+                            <Sparkles size={24} />
+                        </div>
+                        <div>
+                            <h3 className="font-bold text-slate-800 text-lg">2. Kết quả phân tích</h3>
+                            <p className="text-slate-500 text-sm">AI phân tích sâu sắc về tính cách & phương pháp học</p>
+                        </div>
+                    </div>
+
+                    <div className="relative bg-slate-50 rounded-xl border border-slate-200 p-4">
+                        {/* Fake Content Cards */}
+                        <div className="bg-teal-600 text-white text-xs font-bold px-3 py-1.5 rounded mb-3 inline-block">
+                            BÁO CÁO CHI TIẾT DÀNH RIÊNG CHO ĐẶNG MINH HẢI
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 mb-3">
+                            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+                                <div className="flex items-center gap-1 text-[10px] font-bold text-teal-700 uppercase mb-1">
+                                    <Sparkles size={12}/> TỔNG QUAN TÍNH CÁCH
+                                </div>
+                                <p className="text-xs text-slate-600 leading-snug">
+                                    Người Truyền Cảm Hứng - Sáng tạo, lạc quan, hoạt ngôn và hài hước. Con là tâm điểm của sự chú ý.
+                                </p>
+                            </div>
+                            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+                                <div className="flex items-center gap-1 text-[10px] font-bold text-purple-700 uppercase mb-1">
+                                    <BrainCircuit size={12}/> PHONG CÁCH HỌC TẬP
+                                </div>
+                                <p className="text-xs text-slate-600 leading-snug">
+                                    Học qua hình ảnh, âm nhạc, câu chuyện, trò chơi (Gamification).
+                                </p>
+                            </div>
+                            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+                                <div className="flex items-center gap-1 text-[10px] font-bold text-red-600 uppercase mb-1">
+                                    <Target size={12}/> KHIẾU NĂNG LỰC TẬP TRUNG
+                                </div>
+                                <p className="text-xs text-slate-600 leading-snug">
+                                    Thấp, đặc biệt với những chủ đề không hứng thú. Cần sự mới mẻ liên tục.
+                                </p>
+                            </div>
+                            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+                                <div className="flex items-center gap-1 text-[10px] font-bold text-orange-600 uppercase mb-1">
+                                    <Lightbulb size={12}/> ĐỘNG LỰC HỌC TẬP
+                                </div>
+                                <p className="text-xs text-slate-600 leading-snug">
+                                    Niềm vui, sự hứng thú, được thể hiện bản thân và nhận lời khen ngợi.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex justify-center">
+                             <span className="bg-slate-800 text-white text-[10px] px-3 py-1 rounded-full flex items-center gap-1">
+                                 Thiết lập lộ trình học <ArrowRight size={10}/>
+                             </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+
+    // If no students loaded, show Landing View. Otherwise show standard interface
+    if (students.length === 0) {
+        return (
+            <div className="bg-white rounded-xl shadow-sm p-6 border border-teal-100/50 min-h-full">
+                {error && (
+                    <div className="mb-6 flex items-center gap-2 text-red-600 text-sm bg-red-50 p-4 rounded-xl border border-red-200 font-semibold animate-fade-in">
+                        <AlertCircle size={18} />
+                        <span>{error}</span>
+                    </div>
+                )}
+                {renderLandingView()}
+            </div>
+        );
+    }
+
+    // --- ACTIVE WORKSPACE VIEW (File Loaded) ---
     return (
         <div className="bg-white rounded-xl shadow-sm p-6 border border-teal-100/50">
             <div className="flex items-center gap-2 mb-6 border-b border-slate-100 pb-4">
@@ -389,40 +556,19 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
                 </div>
             </div>
 
-            {/* File Input */}
-            <div className="mb-6">
-                <label className={`flex flex-col items-center justify-center w-full h-40 border-2 border-dashed rounded-xl cursor-pointer transition group
-                    ${analyzingFile 
-                        ? 'bg-blue-50 border-blue-300 cursor-wait' 
-                        : 'bg-slate-50 border-slate-300 hover:bg-slate-100'}`}>
-                    
-                    {analyzingFile ? (
-                        <div className="flex flex-col items-center animate-pulse">
-                            <Loader2 className="w-10 h-10 mb-3 text-blue-500 animate-spin" />
-                            <p className="text-sm text-blue-600 font-semibold">AI đang đọc dữ liệu từ file...</p>
-                            <p className="text-xs text-blue-400">Vui lòng chờ trong giây lát</p>
-                        </div>
-                    ) : (
-                        <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                            <Upload className="w-10 h-10 mb-3 text-slate-400 group-hover:text-blue-500 transition-colors" />
-                            <p className="mb-2 text-sm text-slate-500 font-medium"><span className="text-blue-600 font-semibold">Nhấn để tải lên</span> hoặc kéo thả</p>
-                            <p className="text-xs text-slate-400 mb-1">Hỗ trợ: Excel (.xlsx), PDF, Word (.docx)</p>
-                        </div>
-                    )}
-                    <input 
-                        type="file" 
-                        className="hidden" 
-                        accept=".xlsx, .xls, .pdf, .docx, .doc" 
-                        onChange={handleFileUpload}
-                        disabled={analyzingFile}
-                    />
-                </label>
-                {error && (
-                    <div className="mt-3 flex items-center gap-2 text-red-600 text-sm bg-red-50 p-3 rounded-lg border border-red-200 font-semibold">
-                        <AlertCircle size={18} />
-                        <span>{error}</span>
-                    </div>
-                )}
+            {/* Re-upload Area */}
+            <div className="mb-6 flex justify-end">
+                <button 
+                    onClick={() => {
+                        setStudents([]);
+                        setGeneratedReports([]);
+                        // Reset file input if needed
+                        if(fileInputRef.current) fileInputRef.current.value = "";
+                    }}
+                    className="text-sm text-slate-500 hover:text-red-500 underline flex items-center gap-1"
+                >
+                    <XCircle size={14} /> Xóa danh sách & Tải lại
+                </button>
             </div>
 
             {/* Student List Preview */}
@@ -451,7 +597,7 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
                                         <div className="flex gap-2 text-xs text-slate-400 mt-0.5">
                                             {hasError 
                                                 ? <span className="text-red-500 font-bold">{reportState.error}</span>
-                                                : <span>{s.className} • {s.detailedScores ? Object.keys(s.detailedScores).length : 0} cột điểm</span>
+                                                : <span>{s.className} • {s.detailedScores ? Object.keys(s.detailedScores).length : 0} cột điểm • DOB: {s.dob || 'N/A'}</span>
                                             }
                                         </div>
                                     </div>
