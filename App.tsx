@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { AppMode, Student, GeneratedEmail, GenerationConfig, ZaloConfig } from './types';
 import SingleStudentForm from './components/SingleStudentForm';
@@ -10,7 +11,7 @@ import StudentManagement from './components/StudentManagement';
 import { ApiKeyProvider, useApiKey } from './contexts/ApiKeyContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { generateEmailContent, generateZaloContent } from './services/geminiService';
-import { GraduationCap, User, Users, Heart, MessageCircle, Settings, AlertTriangle, Facebook, Phone, Clock, LogOut, Crown, Gem, CheckCircle } from 'lucide-react';
+import { GraduationCap, User, Users, Heart, MessageCircle, Settings, AlertTriangle, Facebook, Phone, Clock, LogOut, Crown, Gem, CheckCircle, Landmark } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 // Component to display countdown timer
@@ -232,22 +233,22 @@ const AppContent: React.FC = () => {
                             <div className="space-y-4">
                                 <div className="flex items-center justify-between border-b border-blue-200/50 pb-2">
                                     <span className="text-slate-500 text-sm font-medium">Giá trị</span>
-                                    <span className="text-2xl font-extrabold text-blue-700">49.000đ</span>
+                                    <span className="text-2xl font-extrabold text-blue-700">99.000đ</span>
                                 </div>
                                 <div className="flex items-center justify-between border-b border-blue-200/50 pb-2">
                                     <span className="text-slate-500 text-sm font-medium">Ngân hàng</span>
                                     <span className="font-bold text-slate-800 flex items-center gap-2">
-                                        <div className="w-6 h-6 bg-pink-600 rounded-md flex items-center justify-center text-white text-[10px] font-bold">M</div>
-                                        MoMo
+                                        <div className="w-6 h-6 bg-red-800 rounded-md flex items-center justify-center text-white text-[9px] font-bold">A</div>
+                                        Agribank
                                     </span>
                                 </div>
                                 <div className="flex items-center justify-between border-b border-blue-200/50 pb-2">
                                     <span className="text-slate-500 text-sm font-medium">Số tài khoản</span>
-                                    <span className="font-bold text-slate-800 tracking-wider text-lg">0348296773</span>
+                                    <span className="font-bold text-slate-800 tracking-wider text-lg">2302205102323</span>
                                 </div>
                                 <div className="flex items-center justify-between border-b border-blue-200/50 pb-2">
                                     <span className="text-slate-500 text-sm font-medium">Chủ tài khoản</span>
-                                    <span className="font-bold text-slate-800 uppercase text-sm">Trần Hoài Thanh</span>
+                                    <span className="font-bold text-slate-800 uppercase text-sm">TRẦN HOÀI THANH</span>
                                 </div>
                                 <div className="bg-blue-100/50 p-3 rounded-lg border border-blue-200">
                                     <span className="text-xs text-slate-500 block mb-1 font-semibold uppercase">Nội dung chuyển khoản</span>
@@ -259,13 +260,13 @@ const AppContent: React.FC = () => {
                                 {/* QR Code Placeholder/Generator */}
                                 <div className="w-48 h-48 bg-white p-2 rounded-xl shadow-inner border border-slate-200 flex items-center justify-center overflow-hidden relative group cursor-pointer" title="Quét mã để thanh toán">
                                     <img 
-                                        src="https://img.vietqr.io/image/momo-0348296773-compact.jpg?amount=49000&addInfo=SDT%20Thay%20Co%20GVCN&accountName=Tran%20Hoai%20Thanh"
-                                        alt="QR Code MoMo"
+                                        src="https://img.vietqr.io/image/Agribank-2302205102323-compact.jpg?amount=99000&addInfo=SDT%20Thay%20Co%20GVCN&accountName=TRAN%20HOAI%20THANH"
+                                        alt="QR Code Agribank"
                                         className="w-full h-full object-contain"
                                         onError={(e) => {
                                             e.currentTarget.onerror = null; 
-                                            // Fallback if VietQR doesn't support MoMo alias directly, use a simple QR
-                                            e.currentTarget.src='https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=0348296773'; 
+                                            // Fallback
+                                            e.currentTarget.src='https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=2302205102323'; 
                                         }}
                                     />
                                 </div>
