@@ -260,7 +260,7 @@ const AppContent: React.FC = () => {
                                 {/* QR Code Placeholder/Generator */}
                                 <div className="w-48 h-48 bg-white p-2 rounded-xl shadow-inner border border-slate-200 flex items-center justify-center overflow-hidden relative group cursor-pointer" title="Quét mã để thanh toán">
                                     <img 
-                                        src="https://img.vietqr.io/image/Agribank-2302205102323-compact.jpg?amount=99000&addInfo=SDT%20Thay%20Co%20GVCN&accountName=TRAN%20HOAI%20THANH"
+                                        src="https://img.vietqr.io/image/Agribank-2302205102323-compact.jpg?amount=&addInfo=&accountName=TRAN%20HOAI%20THANH"
                                         alt="QR Code Agribank"
                                         className="w-full h-full object-contain"
                                         onError={(e) => {
