@@ -16,5 +16,7 @@ export const ACCOUNTS = [
     { username: "0986212290", password: "12345", fullName: "Nguyễn Thị An", expiry: "VIP" },
     { username: "0942358767", password: "12345", fullName: "Ma Đức Huân", expiry: "VIP" },
     { username: "0987934113", password: "12345", fullName: "Cao Xuân Tường", expiry: "VIP" },
+    { username: "0356993032", password: "12345", fullName: "Nguyễn Huỳnh", expiry: "VIP" },
+    { username: "0912029752", password: "12345", fullName: "Trần Hà", expiry: "VIP" },
     { username: "0947519367", password: "12345", fullName: "Nguyễn Thị Hà", expiry: "VIP" }
 ];
