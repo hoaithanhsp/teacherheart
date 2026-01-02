@@ -1,20 +1,13 @@
 
 import React, { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
-import { Student } from '../types';
+import { Student, SavedClass, QuickNote } from '../types';
 import { useApiKey } from '../contexts/ApiKeyContext';
 import { useAuth } from '../contexts/AuthContext';
 import { generatePersonalityAnalysis, extractStudentListFromFiles, exportStudentAnalysesToDocx, generateSolutionForStudent, exportSolutionToDocx, generateClassCommitteeSuggestion, generateSeatingArrangementSuggestion, generateDisciplinePlan, generateSpecialSituationPlan } from '../services/geminiService';
 import { SPECIAL_SITUATIONS, SEATING_STRATEGIES, COMMITTEE_ROLES, VIOLATION_TYPES, SPECIAL_SITUATION_TYPES } from '../data/advancedManagementData';
-import { Upload, BrainCircuit, Search, Crown, Loader2, AlertCircle, User, Activity, Sparkles, Target, Lightbulb, Home, Lock, Save, Folder, FolderOpen, ChevronRight, FileText, MessageSquare, ArrowRight, Copy, Download, FileSpreadsheet, Gavel, Award, AlertTriangle, Scale, Clock, ShieldAlert, Users, Grid, Zap, Calendar, Siren, CheckCircle, Trash2, XCircle, RefreshCw, Plus, UserPlus, X, CheckSquare, Square, MoreVertical } from 'lucide-react';
-
-interface SavedClass {
-    id: string;
-    name: string;
-    students: Student[];
-    analysisResults: Record<string, string>;
-    createdAt: number;
-}
+import { Upload, BrainCircuit, Search, Crown, Loader2, AlertCircle, User, Activity, Sparkles, Target, Lightbulb, Home, Lock, Save, Folder, FolderOpen, ChevronRight, FileText, MessageSquare, ArrowRight, Copy, Download, FileSpreadsheet, Gavel, Award, AlertTriangle, Scale, Clock, ShieldAlert, Users, Grid, Zap, Calendar, Siren, CheckCircle, Trash2, XCircle, RefreshCw, Plus, UserPlus, X, CheckSquare, Square, MoreVertical, StickyNote } from 'lucide-react';
+import DailyQuickNotes from './DailyQuickNotes';
 
 const StudentManagement: React.FC = () => {
     const { apiKey, selectedModel, setIsSettingsOpen } = useApiKey();
@@ -28,7 +21,7 @@ const StudentManagement: React.FC = () => {
     const [analyzingFile, setAnalyzingFile] = useState(false);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [viewMode, setViewMode] = useState<'upload' | 'folders' | 'class_detail' | 'student_detail' | 'quick_consult' | 'advanced_management'>('upload');
+    const [viewMode, setViewMode] = useState<'upload' | 'folders' | 'class_detail' | 'student_detail' | 'quick_consult' | 'advanced_management' | 'daily_notes'>('upload');
     const [advancedModule, setAdvancedModule] = useState<'discipline' | 'special' | 'seating' | 'committee' | null>(null);
     
     // Advanced Management State
@@ -221,6 +214,39 @@ const StudentManagement: React.FC = () => {
         updateStorage(updatedClasses);
         setNewStudentData({ name: '', dob: '', behavior: '' });
         setIsAddStudentModalOpen(false);
+    };
+
+    // --- QUICK NOTE INTEGRATION ---
+    const handleSaveQuickNoteToStudent = (note: QuickNote) => {
+        const updatedClasses = savedClasses.map(cls => {
+            if (cls.id === note.classId) {
+                const updatedStudents = cls.students.map(std => {
+                    if (std.id === note.studentId) {
+                        // Create a formatted note string: [Date] [Type]: Content
+                        const dateParts = note.date.split('-'); // YYYY-MM-DD
+                        const formattedDate = `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`;
+                        
+                        const typeLabel = note.type === 'violation' ? 'Vi phạm' : 
+                                          note.type === 'reward' ? 'Khen thưởng' :
+                                          note.type === 'academic' ? 'Học tập' :
+                                          note.type === 'parent_contact' ? 'Liên hệ PH' :
+                                          note.type === 'psychology' ? 'Tâm lý' : 'Ghi chú';
+                        
+                        const newEntry = `[${formattedDate}] ${typeLabel}: ${note.content}`;
+                        
+                        // Append to 'notes' field
+                        const currentNotes = std.notes ? std.notes + '\n\n' : '';
+                        
+                        return { ...std, notes: currentNotes + newEntry };
+                    }
+                    return std;
+                });
+                return { ...cls, students: updatedStudents };
+            }
+            return cls;
+        });
+        
+        updateStorage(updatedClasses);
     };
 
     // ----------------------------------------------------
@@ -570,7 +596,7 @@ const StudentManagement: React.FC = () => {
                             </div>
                             
                             <h3 className="font-bold text-slate-800 text-lg mb-1 line-clamp-1" title={cls.name}>{cls.name}</h3>
-                            <p className="text-xs text-slate-500 font-medium">{new Date(cls.createdAt).toLocaleDateString()}</p>
+                            <p className="text-xs text-slate-500 font-medium">{new Date(cls.createdAt).toLocaleDateString('vi-VN')}</p>
                         </div>
 
                         <div className="flex justify-between items-center text-sm text-slate-500 border-t border-slate-100 pt-4 mt-4">
@@ -592,270 +618,215 @@ const StudentManagement: React.FC = () => {
         </div>
     );
 
-    const renderAddStudentModal = () => {
-        if (!isAddStudentModalOpen) return null;
-        return (
-            <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-                <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in-up">
-                    <div className="bg-teal-600 px-6 py-4 flex justify-between items-center">
-                        <h3 className="text-white font-bold text-lg flex items-center gap-2">
-                            <UserPlus size={20}/> Thêm học sinh mới
-                        </h3>
-                        <button onClick={() => setIsAddStudentModalOpen(false)} className="text-white/80 hover:text-white transition">
-                            <X size={20} />
-                        </button>
-                    </div>
-                    <form onSubmit={handleAddStudent} className="p-6 space-y-4">
-                        <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1">Họ và tên <span className="text-red-500">*</span></label>
-                            <input 
-                                required
-                                value={newStudentData.name}
-                                onChange={(e) => setNewStudentData({...newStudentData, name: e.target.value})}
-                                placeholder="Nguyễn Văn A"
-                                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1">Ngày sinh</label>
-                            <input 
-                                value={newStudentData.dob}
-                                onChange={(e) => setNewStudentData({...newStudentData, dob: e.target.value})}
-                                placeholder="dd/mm/yyyy"
-                                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1">Ghi chú hành vi (Tùy chọn)</label>
-                            <input 
-                                value={newStudentData.behavior}
-                                onChange={(e) => setNewStudentData({...newStudentData, behavior: e.target.value})}
-                                placeholder="Ngoan, hơi trầm tính..."
-                                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none"
-                            />
-                        </div>
-                        <div className="pt-2 flex justify-end gap-2">
-                            <button 
-                                type="button" 
-                                onClick={() => setIsAddStudentModalOpen(false)}
-                                className="px-4 py-2 bg-slate-100 text-slate-600 font-bold rounded-lg hover:bg-slate-200 transition"
-                            >
-                                Hủy
-                            </button>
-                            <button 
-                                type="submit"
-                                disabled={!newStudentData.name}
-                                className="px-4 py-2 bg-teal-600 text-white font-bold rounded-lg hover:bg-teal-700 transition shadow-md disabled:bg-slate-300"
-                            >
-                                Thêm vào lớp
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        );
-    }
-
     const renderClassDetailView = () => {
-        const cls = savedClasses.find(c => c.id === selectedClassId);
-        if (!cls) return <div>Class not found</div>;
+        const currentClass = savedClasses.find(c => c.id === selectedClassId);
+        if (!currentClass) return <div>Không tìm thấy lớp học.</div>;
 
         return (
-            <div className="h-full flex flex-col relative">
-                 {/* Breadcrumb */}
-                 <div className="flex items-center gap-2 mb-6 text-sm text-slate-500 flex-none">
-                    <button onClick={() => setViewMode('folders')} className="hover:text-teal-600 font-medium">Thư mục</button>
-                    <ChevronRight size={14} />
-                    <span className="text-teal-800 font-bold">{cls.name}</span>
+            <div className="h-full flex flex-col animate-fade-in">
+                {/* Header */}
+                <div className="flex items-center gap-4 mb-6">
+                    <button onClick={() => setViewMode('folders')} className="p-2 hover:bg-slate-200 rounded-full transition">
+                        <ArrowRight className="rotate-180" size={20} />
+                    </button>
+                    <div>
+                        <h2 className="text-2xl font-bold text-slate-800">{currentClass.name}</h2>
+                        <p className="text-slate-500">{currentClass.students.length} học sinh</p>
+                    </div>
                 </div>
 
                 {/* Toolbar */}
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4 flex-none bg-white p-3 rounded-xl border border-slate-100 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                            <User size={20} className="text-teal-600"/>
-                            Danh sách ({cls.students.length})
-                        </h2>
-                        
-                        {/* Select All Toggle */}
-                        <button 
-                            onClick={() => toggleSelectAll(cls.students)}
-                            className="flex items-center gap-1 text-xs font-bold px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200 transition"
-                        >
-                            {selectedStudentIdsForAction.size === cls.students.length && cls.students.length > 0 ? <CheckSquare size={14} className="text-teal-600"/> : <Square size={14}/>}
-                            {selectedStudentIdsForAction.size === cls.students.length && cls.students.length > 0 ? "Bỏ chọn" : "Chọn tất cả"}
-                        </button>
-                    </div>
-
-                    <div className="flex gap-2 w-full md:w-auto overflow-x-auto no-scrollbar">
-                        {/* Delete Action Button */}
-                        {selectedStudentIdsForAction.size > 0 && (
-                            <button
-                                onClick={deleteSelectedStudents}
-                                className="flex items-center gap-2 px-3 py-2 bg-red-50 text-red-600 border border-red-100 rounded-lg text-xs font-bold hover:bg-red-100 transition animate-fade-in whitespace-nowrap"
-                            >
-                                <Trash2 size={16} /> Xóa ({selectedStudentIdsForAction.size})
-                            </button>
-                        )}
-
-                        <button 
-                            onClick={() => setIsAddStudentModalOpen(true)}
-                            className="flex items-center gap-2 px-3 py-2 bg-teal-50 text-teal-700 border border-teal-100 rounded-lg text-xs font-bold hover:bg-teal-100 transition whitespace-nowrap"
-                        >
-                            <Plus size={16} /> Thêm HS
-                        </button>
-
-                        <button 
-                            onClick={handleDownloadWord}
-                            className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition whitespace-nowrap"
-                        >
-                            <FileText size={16} /> Xuất Word
-                        </button>
-                    </div>
+                <div className="flex flex-wrap gap-2 mb-4">
+                     <button
+                        onClick={() => setIsAddStudentModalOpen(true)}
+                        className="flex items-center gap-2 px-3 py-2 bg-teal-600 text-white rounded-lg text-sm font-bold hover:bg-teal-700 transition"
+                    >
+                        <UserPlus size={16} /> Thêm HS
+                    </button>
+                    <button
+                         onClick={deleteSelectedStudents}
+                         disabled={selectedStudentIdsForAction.size === 0}
+                         className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-bold transition
+                         ${selectedStudentIdsForAction.size > 0 ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-slate-100 text-slate-400'}`}
+                    >
+                        <Trash2 size={16} /> Xóa ({selectedStudentIdsForAction.size})
+                    </button>
+                     <button
+                        onClick={handleDownloadWord}
+                        className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition ml-auto"
+                    >
+                        <FileText size={16} /> Xuất Word
+                    </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
-                    <div className="grid grid-cols-1 gap-3">
-                        {cls.students.map(std => {
-                            const isSelected = selectedStudentIdsForAction.has(std.id);
-                            return (
-                                <div 
-                                    key={std.id}
-                                    className={`relative p-4 rounded-lg border cursor-pointer flex justify-between items-center group transition-all
-                                    ${isSelected ? 'bg-teal-50 border-teal-300' : 'bg-white border-slate-200 hover:border-teal-300'}`}
-                                    onClick={(e) => {
-                                        // Prevent opening detail if clicking checkbox area
-                                        if ((e.target as HTMLElement).closest('.checkbox-area')) return;
-                                        setSelectedStudentId(std.id); 
-                                        setViewMode('student_detail'); 
-                                        setTeacherProblem(''); 
-                                        setSolution('');
-                                    }}
-                                >
-                                     <div className="flex items-center gap-4">
-                                        {/* Checkbox Area */}
-                                        <div 
-                                            className="checkbox-area p-2 -ml-2 rounded-full hover:bg-black/5 transition-colors cursor-pointer"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                toggleStudentSelection(std.id);
-                                            }}
-                                        >
-                                            {isSelected ? (
-                                                <CheckSquare className="text-teal-600" size={20} />
-                                            ) : (
-                                                <Square className="text-slate-300 group-hover:text-slate-400" size={20} />
-                                            )}
-                                        </div>
+                {/* Student List */}
+                <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex-1 overflow-y-auto custom-scrollbar">
+                    <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-xs sticky top-0 z-10">
+                            <tr>
+                                <th className="px-4 py-3 w-10">
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedStudentIdsForAction.size === currentClass.students.length && currentClass.students.length > 0}
+                                        onChange={() => toggleSelectAll(currentClass.students)}
+                                    />
+                                </th>
+                                <th className="px-4 py-3">Họ và tên</th>
+                                <th className="px-4 py-3">Ngày sinh</th>
+                                <th className="px-4 py-3">Trạng thái Analysis</th>
+                                <th className="px-4 py-3 text-right">Hành động</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                            {currentClass.students.map((s) => {
+                                const hasAnalysis = !!currentClass.analysisResults[s.id];
+                                return (
+                                    <tr key={s.id} className="hover:bg-slate-50 transition cursor-pointer" onClick={() => { setSelectedStudentId(s.id); setViewMode('student_detail'); }}>
+                                        <td className="px-4 py-3" onClick={(e) => { e.stopPropagation(); toggleStudentSelection(s.id); }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedStudentIdsForAction.has(s.id)}
+                                                onChange={() => toggleStudentSelection(s.id)}
+                                            />
+                                        </td>
+                                        <td className="px-4 py-3 font-medium text-slate-800">{s.name}</td>
+                                        <td className="px-4 py-3 text-slate-600">{s.dob || '-'}</td>
+                                        <td className="px-4 py-3">
+                                            {hasAnalysis ?
+                                                <span className="inline-flex items-center gap-1 text-green-600 text-xs font-bold bg-green-50 px-2 py-0.5 rounded-full"><CheckCircle size={12}/> Đã có</span> :
+                                                <span className="text-slate-400 text-xs italic">Chưa phân tích</span>
+                                            }
+                                        </td>
+                                        <td className="px-4 py-3 text-right">
+                                            <button className="text-teal-600 hover:text-teal-800 font-bold text-xs">Chi tiết &gt;</button>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
 
-                                        <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold shrink-0">
-                                            {std.name.charAt(0)}
-                                        </div>
-                                        <div>
-                                            <h4 className={`font-bold group-hover:text-teal-700 ${isSelected ? 'text-teal-800' : 'text-slate-700'}`}>{std.name}</h4>
-                                            <p className="text-xs text-slate-500">Ngày sinh: {std.dob || 'N/A'}</p>
-                                        </div>
-                                     </div>
-                                     <div className="flex items-center gap-2 text-teal-600 bg-teal-50 px-3 py-1 rounded-full text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                                         Xem chi tiết & Tư vấn <ArrowRight size={12} />
-                                     </div>
+                 {/* Add Student Modal */}
+                 {isAddStudentModalOpen && (
+                    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+                        <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md animate-fade-in-up">
+                            <h3 className="font-bold text-lg mb-4">Thêm học sinh mới</h3>
+                            <form onSubmit={handleAddStudent} className="space-y-4">
+                                <input
+                                    required
+                                    placeholder="Họ và tên"
+                                    value={newStudentData.name}
+                                    onChange={e => setNewStudentData({...newStudentData, name: e.target.value})}
+                                    className="w-full px-4 py-2 border rounded-lg"
+                                />
+                                <input
+                                    placeholder="Ngày sinh (dd/mm/yyyy)"
+                                    value={newStudentData.dob}
+                                    onChange={e => setNewStudentData({...newStudentData, dob: e.target.value})}
+                                    className="w-full px-4 py-2 border rounded-lg"
+                                />
+                                <div className="flex justify-end gap-2 mt-4">
+                                    <button type="button" onClick={() => setIsAddStudentModalOpen(false)} className="px-4 py-2 text-slate-500 hover:bg-slate-100 rounded-lg">Hủy</button>
+                                    <button type="submit" className="px-4 py-2 bg-teal-600 text-white rounded-lg font-bold">Thêm</button>
                                 </div>
-                            );
-                        })}
+                            </form>
+                        </div>
                     </div>
-                </div>
-                {renderAddStudentModal()}
+                 )}
             </div>
         );
     };
 
     const renderStudentDetailView = () => {
-        const cls = savedClasses.find(c => c.id === selectedClassId);
-        const std = cls?.students.find(s => s.id === selectedStudentId);
-        const analysis = cls?.analysisResults[selectedStudentId || ''];
+        const currentClass = savedClasses.find(c => c.id === selectedClassId);
+        const student = currentClass?.students.find(s => s.id === selectedStudentId);
+        const analysis = currentClass?.analysisResults[student?.id || ''];
 
-        if (!std) return <div>Student not found</div>;
+        if (!student) return <div>Không tìm thấy thông tin học sinh.</div>;
 
         return (
-            <div className="h-full flex flex-col">
-                <div className="flex items-center gap-2 mb-4 text-sm text-slate-500 flex-none">
-                    <button onClick={() => setViewMode('folders')} className="hover:text-teal-600">Thư mục</button>
-                    <ChevronRight size={14} />
-                    <button onClick={() => setViewMode('class_detail')} className="hover:text-teal-600">{cls?.name}</button>
-                    <ChevronRight size={14} />
-                    <span className="text-teal-800 font-bold">{std.name}</span>
+            <div className="h-full flex flex-col animate-fade-in overflow-y-auto custom-scrollbar">
+                <div className="flex items-center gap-4 mb-6 shrink-0">
+                    <button onClick={() => setViewMode('class_detail')} className="p-2 hover:bg-slate-200 rounded-full transition">
+                        <ArrowRight className="rotate-180" size={20} />
+                    </button>
+                    <div>
+                        <h2 className="text-2xl font-bold text-slate-800">{student.name}</h2>
+                        <p className="text-slate-500">{currentClass?.name}</p>
+                    </div>
                 </div>
 
-                <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden min-h-0">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-10">
                     {/* Left: Analysis */}
-                    <div className="overflow-y-auto pr-2 custom-scrollbar border-r border-slate-100">
-                        <h3 className="text-lg font-bold text-teal-800 mb-4 flex items-center gap-2">
-                            <Sparkles size={18} /> Hồ sơ thấu hiểu
-                        </h3>
-                         <div 
-                            className="analysis-content"
-                            dangerouslySetInnerHTML={{ __html: analysis || "Chưa có dữ liệu" }}
-                        />
+                    <div className="space-y-6">
+                         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2"><Sparkles className="text-purple-500"/> Phân tích Thần số học</h3>
+                            {analysis ? (
+                                <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: analysis }} />
+                            ) : (
+                                <div className="text-center py-10 text-slate-400">
+                                    <p>Chưa có dữ liệu phân tích.</p>
+                                    <button
+                                        onClick={async () => {
+                                            if(!apiKey) { setIsSettingsOpen(true); return; }
+                                            const res = await generatePersonalityAnalysis(student, apiKey, selectedModel);
+                                            // Simplistic update for local state
+                                            const clsIdx = savedClasses.findIndex(c => c.id === selectedClassId);
+                                            if(clsIdx >= 0) {
+                                                const updatedCls = {...savedClasses[clsIdx]};
+                                                updatedCls.analysisResults = {...updatedCls.analysisResults, [student.id]: res};
+                                                const newClasses = [...savedClasses];
+                                                newClasses[clsIdx] = updatedCls;
+                                                updateStorage(newClasses);
+                                            }
+                                        }}
+                                        className="mt-2 text-teal-600 font-bold hover:underline"
+                                    >
+                                        Phân tích ngay
+                                    </button>
+                                </div>
+                            )}
+                         </div>
                     </div>
 
                     {/* Right: Consultation */}
-                    <div className="flex flex-col h-full bg-slate-50 p-4 rounded-xl border border-slate-200">
-                        <h3 className="text-lg font-bold text-blue-800 mb-4 flex items-center gap-2">
-                            <Lightbulb size={18} /> Tham khảo cách xử lý
-                        </h3>
-                        
-                        <div className="flex-none mb-4">
-                            <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Vấn đề cần xử lý</label>
-                            <textarea 
-                                value={teacherProblem}
-                                onChange={(e) => setTeacherProblem(e.target.value)}
-                                placeholder="VD: Em hay mất tập trung trong giờ toán, hay nói chuyện riêng..."
-                                className="w-full p-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm min-h-[100px]"
-                            />
-                            <button 
-                                onClick={handleSolveProblem}
-                                disabled={isSolving || !teacherProblem}
-                                className={`mt-3 w-full py-2.5 rounded-lg text-white font-bold text-sm flex items-center justify-center gap-2 transition
-                                ${isSolving || !teacherProblem ? 'bg-slate-300 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 shadow-md'}`}
-                            >
-                                {isSolving ? <Loader2 className="animate-spin" size={16} /> : <MessageSquare size={16} />}
-                                {isSolving ? 'AI đang suy nghĩ...' : 'Hỏi chuyên gia AI'}
-                            </button>
-                        </div>
+                    <div className="space-y-6">
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm sticky top-0">
+                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2"><MessageSquare className="text-blue-500"/> Trợ lý Sư phạm AI</h3>
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-bold text-slate-600 mb-1">Vấn đề cần tư vấn</label>
+                                    <textarea
+                                        value={teacherProblem}
+                                        onChange={e => setTeacherProblem(e.target.value)}
+                                        placeholder="VD: Em hay mất tập trung, nói chuyện riêng. Làm sao để nhắc nhở khéo léo?"
+                                        rows={4}
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                                    />
+                                </div>
+                                <button
+                                    onClick={handleSolveProblem}
+                                    disabled={isSolving || !teacherProblem}
+                                    className="w-full py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2 disabled:bg-slate-300"
+                                >
+                                    {isSolving ? <Loader2 className="animate-spin" /> : <Lightbulb size={18} />}
+                                    Tìm giải pháp
+                                </button>
+                            </div>
 
-                        <div className="flex-1 bg-white rounded-lg border border-slate-200 shadow-inner flex flex-col overflow-hidden relative">
-                            {solution ? (
-                                <>
-                                    <div className="flex-1 overflow-y-auto p-4 custom-scrollbar pb-14">
-                                        <div className="prose prose-sm text-slate-700 whitespace-pre-line leading-relaxed">
-                                            <strong className="text-blue-700 block mb-2">Gợi ý xử lý:</strong>
-                                            {solution}
-                                        </div>
+                            {solution && (
+                                <div className="mt-6 pt-6 border-t border-slate-100 animate-fade-in-up">
+                                    <h4 className="font-bold text-green-700 mb-2 flex items-center gap-2"><CheckCircle size={18}/> Giải pháp đề xuất</h4>
+                                    <div className="bg-green-50 p-4 rounded-xl text-sm text-slate-700 whitespace-pre-line leading-relaxed border border-green-100">
+                                        {solution}
                                     </div>
-                                    <div className="absolute bottom-2 right-2 flex gap-2 z-10">
-                                        <button 
-                                            onClick={() => {
-                                                navigator.clipboard.writeText(solution);
-                                                window.alert("Đã sao chép nội dung gợi ý!");
-                                            }}
-                                            className="flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-bold transition shadow-sm border border-slate-300"
-                                            title="Sao chép"
-                                        >
-                                            <Copy size={14} /> Sao chép
-                                        </button>
-                                        <button 
-                                            onClick={() => exportSolutionToDocx(std.name, teacherProblem, solution)}
-                                            className="flex items-center gap-1 px-3 py-1.5 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg text-xs font-bold transition shadow-sm border border-blue-200"
-                                            title="Tải Word"
-                                        >
-                                            <Download size={14} /> Tải Word
-                                        </button>
-                                    </div>
-                                </>
-                            ) : (
-                                <div className="h-full flex flex-col items-center justify-center text-slate-400 text-center p-4">
-                                    <BrainCircuit size={32} className="mb-2 opacity-30" />
-                                    <p className="text-xs">Nhập vấn đề và bấm nút để nhận tư vấn <br/> dựa trên tính cách học sinh.</p>
+                                    <button
+                                        onClick={() => exportSolutionToDocx(student.name, teacherProblem, solution)}
+                                        className="mt-3 w-full py-2 border border-green-200 text-green-700 rounded-lg font-bold hover:bg-green-100 transition flex items-center justify-center gap-2 text-sm"
+                                    >
+                                        <FileText size={16} /> Tải giải pháp (.docx)
+                                    </button>
                                 </div>
                             )}
                         </div>
@@ -866,653 +837,232 @@ const StudentManagement: React.FC = () => {
     };
 
     const renderQuickConsultView = () => (
-        <div className="h-full flex flex-col lg:flex-row gap-6">
-            {/* Input Form */}
-            <div className="w-full lg:w-1/3 bg-white p-6 rounded-xl border border-teal-100 shadow-sm overflow-y-auto flex-none">
-                <div className="flex items-center gap-2 mb-6 border-b border-slate-100 pb-4">
-                    <div className="p-2 bg-purple-100 rounded-lg text-purple-600">
-                        <Scale size={24} />
-                    </div>
-                    <h3 className="text-lg font-bold text-slate-800">Xử lý nhanh</h3>
+        <div className="h-full grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-hidden">
+            {/* Form */}
+            <div className="lg:col-span-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm h-fit overflow-y-auto">
+                <div className="flex items-center gap-3 mb-6 text-purple-700">
+                    <div className="p-2 bg-purple-100 rounded-lg"><Zap size={24} /></div>
+                    <h2 className="text-xl font-bold">Tư vấn Nhanh</h2>
                 </div>
-
+                
                 <form onSubmit={handleQuickConsult} className="space-y-4">
                     <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">Tên học sinh</label>
+                        <label className="block text-sm font-bold text-slate-700 mb-1">Họ tên học sinh</label>
                         <input
                             required
                             value={quickName}
-                            onChange={(e) => setQuickName(e.target.value)}
+                            onChange={e => setQuickName(e.target.value)}
+                            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
                             placeholder="Nguyễn Văn A"
-                            className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày tháng năm sinh</label>
+                        <label className="block text-sm font-bold text-slate-700 mb-1">Ngày sinh (Quan trọng)</label>
                         <input
                             required
                             value={quickDob}
-                            onChange={(e) => setQuickDob(e.target.value)}
-                            placeholder="dd/mm/yyyy (VD: 15/05/2012)"
-                            className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
+                            onChange={e => setQuickDob(e.target.value)}
+                            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
+                            placeholder="dd/mm/yyyy"
                         />
                     </div>
-                    
                     <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-2">Loại hình xử lý</label>
-                        <div className="grid grid-cols-2 gap-3">
-                            <button
-                                type="button"
-                                onClick={() => setQuickType('violation')}
-                                className={`flex items-center justify-center gap-2 py-2.5 rounded-lg border font-bold text-sm transition-all
-                                ${quickType === 'violation' 
-                                    ? 'bg-red-50 border-red-200 text-red-600 shadow-sm' 
-                                    : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'}`}
-                            >
-                                <AlertTriangle size={16} /> Vi phạm
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setQuickType('reward')}
-                                className={`flex items-center justify-center gap-2 py-2.5 rounded-lg border font-bold text-sm transition-all
-                                ${quickType === 'reward' 
-                                    ? 'bg-green-50 border-green-200 text-green-600 shadow-sm' 
-                                    : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'}`}
-                            >
-                                <Award size={16} /> Khen thưởng
-                            </button>
+                        <label className="block text-sm font-bold text-slate-700 mb-1">Loại vấn đề</label>
+                        <div className="flex gap-2">
+                             <button type="button" onClick={() => setQuickType('violation')} className={`flex-1 py-2 rounded-lg font-bold text-sm ${quickType === 'violation' ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-slate-50 text-slate-500'}`}>Xử lý Vi phạm</button>
+                             <button type="button" onClick={() => setQuickType('reward')} className={`flex-1 py-2 rounded-lg font-bold text-sm ${quickType === 'reward' ? 'bg-green-100 text-green-700 border border-green-200' : 'bg-slate-50 text-slate-500'}`}>Khen thưởng</button>
                         </div>
                     </div>
-
                     <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">Vấn đề / Thành tích</label>
+                        <label className="block text-sm font-bold text-slate-700 mb-1">Mô tả chi tiết</label>
                         <textarea
                             required
                             value={quickIssue}
-                            onChange={(e) => setQuickIssue(e.target.value)}
-                            placeholder={quickType === 'violation' 
-                                ? "VD: Em hay nói chuyện riêng, không làm bài tập..." 
-                                : "VD: Em đạt điểm 10 môn Toán, giúp đỡ bạn bè..."}
-                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none min-h-[120px]"
+                            onChange={e => setQuickIssue(e.target.value)}
+                            rows={4}
+                            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
+                            placeholder={quickType === 'violation' ? "VD: Hay nói chuyện riêng, lì lợm..." : "VD: Làm bài tốt nhưng nhút nhát..."}
                         />
                     </div>
-
                     <button
                         type="submit"
-                        disabled={isSolving || !quickName || !quickDob || !quickIssue}
-                        className={`w-full py-3 rounded-xl text-white font-bold flex items-center justify-center gap-2 transition shadow-md
-                        ${isSolving || !quickName || !quickDob || !quickIssue
-                            ? 'bg-slate-300 cursor-not-allowed'
-                            : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700'}`}
+                        disabled={isSolving}
+                        className="w-full py-3 bg-purple-600 text-white rounded-xl font-bold hover:bg-purple-700 transition flex items-center justify-center gap-2 shadow-md shadow-purple-200"
                     >
-                        {isSolving ? <Loader2 className="animate-spin" size={18} /> : <Gavel size={18} />}
-                        {isSolving ? 'Đang phân tích...' : 'Phân tích & Đề xuất'}
+                        {isSolving ? <Loader2 className="animate-spin" /> : <Sparkles size={18} />}
+                        Phân tích & Tìm giải pháp
                     </button>
                 </form>
             </div>
 
-            {/* Result Area */}
-            <div className="flex-1 flex flex-col gap-4 overflow-hidden min-h-0">
-                {/* Result: Analysis */}
-                <div className="flex-1 bg-white p-4 rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col relative">
-                    <h4 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-3 flex-none flex items-center gap-2">
-                         <Sparkles size={16} className="text-teal-500"/> Hồ sơ thấu hiểu
-                    </h4>
-                    {quickAnalysis ? (
-                        <>
-                            <div className="flex-1 overflow-y-auto custom-scrollbar pb-12">
-                                <div className="analysis-content scale-95 origin-top-left" dangerouslySetInnerHTML={{ __html: quickAnalysis }} />
-                            </div>
-                            <div className="absolute bottom-3 right-3 flex gap-2 z-10 bg-white/80 backdrop-blur-sm p-1 rounded-lg">
-                                <button 
-                                    onClick={handleDownloadQuickAnalysis}
-                                    className="flex items-center gap-2 px-3 py-2 bg-teal-100 hover:bg-teal-200 text-teal-700 rounded-lg text-xs font-bold transition"
-                                >
-                                    <Download size={16} /> Tải Word
-                                </button>
-                            </div>
-                        </>
-                    ) : (
-                         <div className="flex-1 flex items-center justify-center text-slate-300 italic text-sm">
-                             Chưa có dữ liệu phân tích
-                         </div>
-                    )}
-                </div>
-                
-                {/* Result: Solution */}
-                <div className="flex-[1.5] bg-white p-4 rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col relative">
-                     <h4 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-3 flex-none flex items-center gap-2">
-                         <Lightbulb size={16} className="text-purple-500"/> Hướng xử lý đề xuất
-                    </h4>
-                    {quickSolution ? (
-                        <>
-                            <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-12">
-                                <div className="prose prose-sm text-slate-700 whitespace-pre-line leading-relaxed">
-                                    {quickSolution}
-                                </div>
-                            </div>
-                            <div className="absolute bottom-3 right-3 flex gap-2 z-10 bg-white/80 backdrop-blur-sm p-1 rounded-lg">
-                                <button 
-                                    onClick={() => {
-                                        navigator.clipboard.writeText(quickSolution);
-                                        window.alert("Đã sao chép nội dung gợi ý!");
-                                    }}
-                                    className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition"
-                                    title="Sao chép"
-                                >
-                                    <Copy size={16} />
-                                </button>
-                                <button 
-                                    onClick={() => exportSolutionToDocx(quickName, quickIssue, quickSolution)}
-                                    className="flex items-center gap-2 px-3 py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg text-xs font-bold transition"
-                                >
-                                    <Download size={16} /> Tải Word
-                                </button>
-                            </div>
-                        </>
-                    ) : (
-                        <div className="flex-1 flex flex-col items-center justify-center text-slate-300">
-                             <Scale size={48} className="mb-2 opacity-20"/>
-                             <p className="italic text-sm">Nhập thông tin bên trái để nhận giải pháp</p>
+            {/* Result */}
+            <div className="lg:col-span-8 h-full overflow-y-auto custom-scrollbar space-y-6 pb-10">
+                {!quickAnalysis && !quickSolution && (
+                    <div className="h-full flex flex-col items-center justify-center text-slate-400">
+                        <BrainCircuit size={64} className="mb-4 opacity-20" />
+                        <p>Nhập thông tin bên trái để nhận tư vấn ngay lập tức.</p>
+                    </div>
+                )}
+
+                {quickAnalysis && (
+                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm animate-fade-in-up">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="font-bold text-slate-800 flex items-center gap-2"><User size={20} className="text-teal-600"/> Phân tích Hồ sơ Tâm lý</h3>
+                            <button onClick={handleDownloadQuickAnalysis} className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1"><Download size={12}/> Lưu hồ sơ</button>
                         </div>
-                    )}
-                </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4" dangerouslySetInnerHTML={{ __html: quickAnalysis }} />
+                    </div>
+                )}
+
+                {quickSolution && (
+                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm animate-fade-in-up" style={{animationDelay: '0.1s'}}>
+                        <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2"><Lightbulb size={20} className="text-yellow-500"/> Giải pháp Đề xuất</h3>
+                        <div className="prose prose-sm max-w-none text-slate-700 bg-yellow-50/50 p-4 rounded-xl border border-yellow-100">
+                             <div style={{whiteSpace: 'pre-line'}}>{quickSolution}</div>
+                        </div>
+                        <div className="mt-4 flex justify-end">
+                            <button 
+                                onClick={() => exportSolutionToDocx(quickName, quickIssue, quickSolution)}
+                                className="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                            >
+                                Tải về máy
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );
 
     const renderAdvancedManagementView = () => (
-        <div className="h-full flex flex-col">
-            {/* Dashboard Navigation for Advanced Modules */}
-            {!advancedModule ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 overflow-y-auto">
-                    {/* Module 1: Discipline */}
-                    <div 
-                        onClick={() => setAdvancedModule('discipline')}
-                        className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg cursor-pointer transition-all group relative overflow-hidden"
-                    >
-                        <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                            <Clock size={80} className="text-blue-500"/>
-                        </div>
-                        <div className="mb-4 p-3 bg-blue-100 rounded-xl w-fit text-blue-700">
-                            <Clock size={28} />
-                        </div>
-                        <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-blue-700">1. Xử lý Vi phạm Nề nếp</h3>
-                        <p className="text-sm text-slate-500 leading-relaxed">
-                            Công cụ xây dựng quy trình xử lý vi phạm thông minh. Phân tích hành vi & Thần số học để đưa ra giải pháp "Thấu tình đạt lý".
-                        </p>
-                    </div>
+        <div className="h-full flex flex-col animate-fade-in">
+             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 shrink-0">
+                 {[
+                     { id: 'discipline', label: 'Xử lý Kỷ luật', icon: <Gavel size={20}/>, color: 'bg-red-100 text-red-700' },
+                     { id: 'special', label: 'Tình huống Đặc biệt', icon: <ShieldAlert size={20}/>, color: 'bg-orange-100 text-orange-700' },
+                     { id: 'seating', label: 'Sơ đồ Lớp học', icon: <Grid size={20}/>, color: 'bg-blue-100 text-blue-700' },
+                     { id: 'committee', label: 'Ban Cán sự', icon: <Users size={20}/>, color: 'bg-teal-100 text-teal-700' },
+                 ].map(item => (
+                     <button
+                        key={item.id}
+                        onClick={() => { setAdvancedModule(item.id as any); setAdvancedResult(''); }}
+                        className={`p-4 rounded-xl border transition-all flex flex-col items-center gap-2 font-bold
+                        ${advancedModule === item.id 
+                            ? `${item.color} border-current ring-1 ring-current` 
+                            : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'}`}
+                     >
+                         {item.icon}
+                         <span>{item.label}</span>
+                     </button>
+                 ))}
+             </div>
 
-                    {/* Module 2: Special Situations */}
-                    <div 
-                        onClick={() => setAdvancedModule('special')}
-                        className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg cursor-pointer transition-all group relative overflow-hidden"
-                    >
-                         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                            <ShieldAlert size={80} className="text-orange-500"/>
-                        </div>
-                        <div className="mb-4 p-3 bg-orange-100 rounded-xl w-fit text-orange-700">
-                            <ShieldAlert size={28} />
-                        </div>
-                        <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-orange-700">2. Xử lý Tình huống Đặc biệt</h3>
-                        <p className="text-sm text-slate-500 leading-relaxed">
-                            Hỗ trợ xử lý các tình huống nghiêm trọng, khủng hoảng tâm lý hoặc vi phạm pháp luật với quy trình khẩn cấp.
-                        </p>
+             <div className="flex-1 bg-white rounded-xl border border-slate-200 shadow-sm p-6 overflow-y-auto custom-scrollbar">
+                {!advancedModule && (
+                    <div className="h-full flex flex-col items-center justify-center text-slate-400">
+                        <Crown size={64} className="mb-4 opacity-20 text-orange-400" />
+                        <p className="font-bold text-slate-500">Chọn một module quản lý nâng cao ở trên.</p>
+                        <p className="text-sm mt-1 text-orange-500 bg-orange-50 px-3 py-1 rounded-full border border-orange-100">Dành riêng cho tài khoản VIP</p>
                     </div>
+                )}
 
-                    {/* Module 3: Smart Seating */}
-                    <div 
-                        onClick={() => setAdvancedModule('seating')}
-                        className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg cursor-pointer transition-all group relative overflow-hidden"
-                    >
-                         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                            <Grid size={80} className="text-purple-500"/>
-                        </div>
-                        <div className="mb-4 p-3 bg-purple-100 rounded-xl w-fit text-purple-700">
-                            <Grid size={28} />
-                        </div>
-                        <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-purple-700">3. Gợi ý Xếp chỗ ngồi</h3>
-                        <p className="text-sm text-slate-500 leading-relaxed">
-                            4 Phương án xếp chỗ thông minh (Thần số, Năng lực, Thể chất). Tự động tạo sơ đồ lớp.
-                        </p>
-                    </div>
-
-                    {/* Module 4: Committee */}
-                    <div 
-                        onClick={() => setAdvancedModule('committee')}
-                        className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg cursor-pointer transition-all group relative overflow-hidden"
-                    >
-                         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                            <Users size={80} className="text-teal-500"/>
-                        </div>
-                        <div className="mb-4 p-3 bg-teal-100 rounded-xl w-fit text-teal-700">
-                            <Users size={28} />
-                        </div>
-                        <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-teal-700">4. Đề xuất Ban Cán Sự</h3>
-                        <p className="text-sm text-slate-500 leading-relaxed">
-                            Phân tích năng lực lãnh đạo và đề xuất đội ngũ BCS phù hợp dựa trên Thần số học.
-                        </p>
-                    </div>
-                </div>
-            ) : (
-                <div className="flex-1 flex flex-col min-h-0 bg-slate-50 p-4 rounded-xl border border-slate-200">
-                    <div className="flex items-center gap-2 mb-4">
-                        <button onClick={() => setAdvancedModule(null)} className="flex items-center gap-1 text-sm font-bold text-slate-500 hover:text-teal-600 transition">
-                            <ArrowRight className="rotate-180" size={16}/> Quay lại
-                        </button>
-                        <span className="text-slate-300">|</span>
-                        <h3 className="text-lg font-bold text-slate-800">
-                            {advancedModule === 'discipline' && "1. Xử lý Vi phạm Nề nếp"}
-                            {advancedModule === 'special' && "2. Xử lý Tình huống Đặc biệt"}
-                            {advancedModule === 'seating' && "3. Gợi ý Xếp chỗ ngồi"}
-                            {advancedModule === 'committee' && "4. Đề xuất Ban Cán Sự"}
+                {advancedModule === 'discipline' && (
+                    <div className="max-w-2xl mx-auto space-y-6">
+                        <h3 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                            <Gavel className="text-red-600"/> Quy trình Xử lý Kỷ luật Tích cực
                         </h3>
+                        <div className="grid grid-cols-2 gap-4">
+                            <input value={disciplineStudentName} onChange={e => setDisciplineStudentName(e.target.value)} placeholder="Tên học sinh" className="px-4 py-2 border rounded-lg"/>
+                            <input value={disciplineStudentDob} onChange={e => setDisciplineStudentDob(e.target.value)} placeholder="Ngày sinh (dd/mm/yyyy)" className="px-4 py-2 border rounded-lg"/>
+                        </div>
+                        <select value={selectedViolation} onChange={e => setSelectedViolation(e.target.value)} className="w-full px-4 py-2 border rounded-lg">
+                            <option value="">-- Chọn hành vi vi phạm --</option>
+                            {VIOLATION_TYPES.map(v => <option key={v.value} value={v.value}>{v.label}</option>)}
+                        </select>
+                        {selectedViolation === 'khac' && (
+                            <input value={customViolation} onChange={e => setCustomViolation(e.target.value)} placeholder="Mô tả hành vi..." className="w-full px-4 py-2 border rounded-lg"/>
+                        )}
+                        <button onClick={handleGenerateDiscipline} disabled={isGeneratingDiscipline} className="w-full py-3 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition flex justify-center gap-2">
+                            {isGeneratingDiscipline ? <Loader2 className="animate-spin"/> : <Zap/>} Tạo Quy trình Xử lý
+                        </button>
+                        {disciplineResult && <div className="mt-6 prose prose-sm max-w-none bg-slate-50 p-6 rounded-xl border border-slate-200" dangerouslySetInnerHTML={{ __html: disciplineResult }} />}
                     </div>
+                )}
 
-                    <div className="flex-1 overflow-y-auto custom-scrollbar bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                        
-                        {/* MODULE 1 CONTENT: INTERACTIVE DISCIPLINE TOOL */}
-                        {advancedModule === 'discipline' && (
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full">
-                                {/* Left: Form Input */}
-                                <div className="lg:col-span-1 border-r border-slate-100 pr-6 space-y-5">
-                                    <h4 className="text-blue-700 font-bold mb-3 uppercase text-sm border-b border-blue-100 pb-1 flex items-center gap-2">
-                                        <Scale size={16}/> Nhập thông tin vi phạm
-                                    </h4>
-                                    
-                                    <div>
-                                        <label className="block text-sm font-semibold text-slate-700 mb-1">Loại vi phạm</label>
-                                        <select 
-                                            value={selectedViolation}
-                                            onChange={(e) => setSelectedViolation(e.target.value)}
-                                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                                        >
-                                            <option value="">-- Chọn hành vi --</option>
-                                            {VIOLATION_TYPES.map(v => (
-                                                <option key={v.value} value={v.value}>{v.label}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    {selectedViolation === 'khac' && (
-                                        <div className="animate-fade-in-up">
-                                            <label className="block text-sm font-semibold text-slate-700 mb-1">Mô tả vi phạm</label>
-                                            <textarea
-                                                value={customViolation}
-                                                onChange={(e) => setCustomViolation(e.target.value)}
-                                                placeholder="Nhập chi tiết hành vi..."
-                                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-sm min-h-[80px]"
-                                            />
-                                        </div>
-                                    )}
-
-                                    {selectedViolation && (
-                                        <div className="space-y-4 animate-fade-in-up">
-                                            <div>
-                                                <label className="block text-sm font-semibold text-slate-700 mb-1">Tên học sinh</label>
-                                                <input 
-                                                    value={disciplineStudentName}
-                                                    onChange={(e) => setDisciplineStudentName(e.target.value)}
-                                                    placeholder="Nguyễn Văn A"
-                                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày sinh</label>
-                                                <div className="relative">
-                                                    <input 
-                                                        value={disciplineStudentDob}
-                                                        onChange={(e) => setDisciplineStudentDob(e.target.value)}
-                                                        placeholder="dd/mm/yyyy"
-                                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                                                    />
-                                                    <Calendar size={16} className="absolute right-3 top-2.5 text-slate-400 pointer-events-none"/>
-                                                </div>
-                                            </div>
-
-                                            <button 
-                                                onClick={handleGenerateDiscipline}
-                                                disabled={isGeneratingDiscipline || !disciplineStudentName || !disciplineStudentDob}
-                                                className={`w-full py-2.5 rounded-lg text-white font-bold flex items-center justify-center gap-2 transition shadow-md mt-4
-                                                ${isGeneratingDiscipline || !disciplineStudentName || !disciplineStudentDob
-                                                    ? 'bg-slate-300 cursor-not-allowed' 
-                                                    : 'bg-blue-600 hover:bg-blue-700'}`}
-                                            >
-                                                {isGeneratingDiscipline ? <Loader2 className="animate-spin" size={16}/> : <Zap size={16}/>}
-                                                {isGeneratingDiscipline ? 'Đang phân tích...' : 'Xây dựng quy trình xử lý'}
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Right: Result Display */}
-                                <div className="lg:col-span-2 flex flex-col h-full bg-slate-50/50 rounded-xl border border-slate-100 p-4">
-                                    <h4 className="text-blue-700 font-bold mb-3 uppercase text-sm flex items-center gap-2">
-                                        <FileText size={16}/> Quy trình xử lý đề xuất
-                                    </h4>
-                                    
-                                    <div className="flex-1 overflow-y-auto bg-white rounded-lg border border-slate-200 shadow-inner p-6">
-                                        {disciplineResult ? (
-                                            <div className="animate-fade-in-up">
-                                                <div className="flex justify-between items-start mb-4">
-                                                    <div>
-                                                        <h3 className="font-bold text-lg text-slate-800">HỒ SƠ XỬ LÝ VI PHẠM</h3>
-                                                        <p className="text-sm text-slate-500">Học sinh: {disciplineStudentName} ({disciplineStudentDob})</p>
-                                                    </div>
-                                                    <button 
-                                                        onClick={() => {
-                                                            const w = window.open('', '_blank');
-                                                            w?.document.write(`<html><head><script src="https://cdn.tailwindcss.com"></script></head><body class="p-8">${disciplineResult}</body></html>`);
-                                                            w?.document.close();
-                                                        }}
-                                                        className="text-xs text-blue-600 hover:underline flex items-center gap-1"
-                                                    >
-                                                        <FileText size={12}/> In hồ sơ
-                                                    </button>
-                                                </div>
-                                                <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{__html: disciplineResult}} />
-                                            </div>
-                                        ) : (
-                                            <div className="h-full flex flex-col items-center justify-center text-slate-400">
-                                                <Gavel size={48} className="mb-4 opacity-20" />
-                                                <p className="text-center italic max-w-xs">
-                                                    Hãy chọn hành vi vi phạm và nhập thông tin học sinh để AI xây dựng quy trình xử lý phù hợp nhất.
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
+                {advancedModule === 'special' && (
+                     <div className="max-w-2xl mx-auto space-y-6">
+                        <h3 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                            <ShieldAlert className="text-orange-600"/> Xử lý Tình huống Đặc biệt (Khủng hoảng)
+                        </h3>
+                         <div className="grid grid-cols-2 gap-4">
+                            <input value={specialStudentName} onChange={e => setSpecialStudentName(e.target.value)} placeholder="Tên học sinh" className="px-4 py-2 border rounded-lg"/>
+                            <input value={specialStudentDob} onChange={e => setSpecialStudentDob(e.target.value)} placeholder="Ngày sinh (dd/mm/yyyy)" className="px-4 py-2 border rounded-lg"/>
+                        </div>
+                         <select value={selectedSpecialSituation} onChange={e => setSelectedSpecialSituation(e.target.value)} className="w-full px-4 py-2 border rounded-lg">
+                            <option value="">-- Chọn tình huống --</option>
+                            {SPECIAL_SITUATION_TYPES.map(v => <option key={v.value} value={v.value}>{v.label}</option>)}
+                        </select>
+                        {selectedSpecialSituation === 'khac' && (
+                            <input value={customSpecialSituation} onChange={e => setCustomSpecialSituation(e.target.value)} placeholder="Mô tả tình huống..." className="w-full px-4 py-2 border rounded-lg"/>
                         )}
+                        <button onClick={handleGenerateSpecial} disabled={isGeneratingSpecial} className="w-full py-3 bg-orange-600 text-white font-bold rounded-xl hover:bg-orange-700 transition flex justify-center gap-2">
+                            {isGeneratingSpecial ? <Loader2 className="animate-spin"/> : <Siren/>} Lập Kế hoạch Ứng phó
+                        </button>
+                         {specialResult && <div className="mt-6 prose prose-sm max-w-none bg-slate-50 p-6 rounded-xl border border-slate-200" dangerouslySetInnerHTML={{ __html: specialResult }} />}
+                     </div>
+                )}
 
-                        {/* MODULE 2 CONTENT: INTERACTIVE SPECIAL SITUATION TOOL */}
-                        {advancedModule === 'special' && (
-                             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full">
-                                {/* Left: Form Input */}
-                                <div className="lg:col-span-1 border-r border-slate-100 pr-6 space-y-5">
-                                    <h4 className="text-orange-700 font-bold mb-3 uppercase text-sm border-b border-orange-100 pb-1 flex items-center gap-2">
-                                        <Siren size={16}/> Thông tin tình huống khẩn
-                                    </h4>
-                                    
-                                    <div>
-                                        <label className="block text-sm font-semibold text-slate-700 mb-1">Loại tình huống</label>
-                                        <select 
-                                            value={selectedSpecialSituation}
-                                            onChange={(e) => setSelectedSpecialSituation(e.target.value)}
-                                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-orange-500 text-sm"
-                                        >
-                                            <option value="">-- Chọn tình huống --</option>
-                                            {SPECIAL_SITUATION_TYPES.map(v => (
-                                                <option key={v.value} value={v.value}>{v.label}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    {selectedSpecialSituation === 'khac' && (
-                                        <div className="animate-fade-in-up">
-                                            <label className="block text-sm font-semibold text-slate-700 mb-1">Mô tả tình huống</label>
-                                            <textarea
-                                                value={customSpecialSituation}
-                                                onChange={(e) => setCustomSpecialSituation(e.target.value)}
-                                                placeholder="Nhập chi tiết tình huống..."
-                                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-orange-500 text-sm min-h-[80px]"
-                                            />
-                                        </div>
-                                    )}
-
-                                    {selectedSpecialSituation && (
-                                        <div className="space-y-4 animate-fade-in-up">
-                                            <div>
-                                                <label className="block text-sm font-semibold text-slate-700 mb-1">Tên học sinh</label>
-                                                <input 
-                                                    value={specialStudentName}
-                                                    onChange={(e) => setSpecialStudentName(e.target.value)}
-                                                    placeholder="Nguyễn Văn A"
-                                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-orange-500 text-sm"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày sinh</label>
-                                                <div className="relative">
-                                                    <input 
-                                                        value={specialStudentDob}
-                                                        onChange={(e) => setSpecialStudentDob(e.target.value)}
-                                                        placeholder="dd/mm/yyyy"
-                                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-orange-500 text-sm"
-                                                    />
-                                                    <Calendar size={16} className="absolute right-3 top-2.5 text-slate-400 pointer-events-none"/>
-                                                </div>
-                                            </div>
-
-                                            <button 
-                                                onClick={handleGenerateSpecial}
-                                                disabled={isGeneratingSpecial || !specialStudentName || !specialStudentDob}
-                                                className={`w-full py-2.5 rounded-lg text-white font-bold flex items-center justify-center gap-2 transition shadow-md mt-4
-                                                ${isGeneratingSpecial || !specialStudentName || !specialStudentDob
-                                                    ? 'bg-slate-300 cursor-not-allowed' 
-                                                    : 'bg-orange-600 hover:bg-orange-700'}`}
-                                            >
-                                                {isGeneratingSpecial ? <Loader2 className="animate-spin" size={16}/> : <ShieldAlert size={16}/>}
-                                                {isGeneratingSpecial ? 'Đang phân tích...' : 'Lập kế hoạch xử lý'}
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Right: Result Display */}
-                                <div className="lg:col-span-2 flex flex-col h-full bg-slate-50/50 rounded-xl border border-slate-100 p-4">
-                                    <h4 className="text-orange-700 font-bold mb-3 uppercase text-sm flex items-center gap-2">
-                                        <FileText size={16}/> Kế hoạch xử lý khủng hoảng
-                                    </h4>
-                                    
-                                    <div className="flex-1 overflow-y-auto bg-white rounded-lg border border-slate-200 shadow-inner p-6">
-                                        {specialResult ? (
-                                            <div className="animate-fade-in-up">
-                                                <div className="flex justify-between items-start mb-4">
-                                                    <div>
-                                                        <h3 className="font-bold text-lg text-slate-800">HỒ SƠ TÌNH HUỐNG KHẨN</h3>
-                                                        <p className="text-sm text-slate-500">Học sinh: {specialStudentName} ({specialStudentDob})</p>
-                                                    </div>
-                                                    <button 
-                                                        onClick={() => {
-                                                            const w = window.open('', '_blank');
-                                                            w?.document.write(`<html><head><script src="https://cdn.tailwindcss.com"></script></head><body class="p-8">${specialResult}</body></html>`);
-                                                            w?.document.close();
-                                                        }}
-                                                        className="text-xs text-blue-600 hover:underline flex items-center gap-1"
-                                                    >
-                                                        <FileText size={12}/> In hồ sơ
-                                                    </button>
-                                                </div>
-                                                <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{__html: specialResult}} />
-                                            </div>
-                                        ) : (
-                                            <div className="h-full flex flex-col items-center justify-center text-slate-400">
-                                                <ShieldAlert size={48} className="mb-4 opacity-20" />
-                                                <p className="text-center italic max-w-xs">
-                                                    Chọn tình huống nghiêm trọng để AI hỗ trợ xây dựng quy trình xử lý an toàn và đúng đắn.
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-                                    
-                                    {/* Optional Reference Material */}
-                                    {!specialResult && (
-                                        <div className="mt-4 pt-4 border-t border-slate-200">
-                                            <h5 className="text-xs font-bold text-slate-500 uppercase mb-2">Tham khảo nhanh</h5>
-                                            <div className="grid grid-cols-2 gap-2">
-                                                <div className="bg-orange-50 p-2 rounded border border-orange-100 text-xs text-orange-800">
-                                                    <strong>Mất đồ:</strong> Bình tĩnh, không khám xét công khai.
-                                                </div>
-                                                <div className="bg-orange-50 p-2 rounded border border-orange-100 text-xs text-orange-800">
-                                                    <strong>Xung đột:</strong> Tách riêng, lắng nghe, không phán xét vội.
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* MODULE 3 CONTENT (With AI) */}
-                        {advancedModule === 'seating' && (
-                            <div className="h-full flex flex-col">
-                                <div className="grid grid-cols-2 gap-4 mb-6">
-                                    {SEATING_STRATEGIES.map((s, i) => (
-                                        <div key={i} className="bg-purple-50 p-3 rounded-lg border border-purple-100 text-sm">
-                                            <div className="font-bold text-purple-800 mb-1">{s.type}. {s.name}</div>
-                                            <p className="text-slate-600 mb-2 min-h-[40px]">{s.desc}</p>
-                                            <div className="flex justify-between text-xs">
-                                                <span className="text-green-600">👍 {s.pros}</span>
-                                                <span className="text-red-500">👎 {s.cons}</span>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                                
-                                {/* AI Action Area */}
-                                <div className="bg-gradient-to-r from-purple-100 to-white p-4 rounded-xl border border-purple-200 mt-auto">
-                                    <div className="flex justify-between items-center mb-2">
-                                        <h4 className="font-bold text-purple-900 flex items-center gap-2"><Sparkles size={16}/> Công cụ AI xếp chỗ</h4>
-                                        <span className="text-xs text-purple-600 bg-white px-2 py-1 rounded-md border border-purple-100">
-                                            Đang chọn: {selectedClassId ? savedClasses.find(c=>c.id === selectedClassId)?.name : (students.length > 0 ? "Danh sách tải lên" : "Chưa có danh sách")}
-                                        </span>
-                                    </div>
-                                    <p className="text-sm text-slate-600 mb-4">
-                                        AI sẽ phân tích danh sách học sinh hiện tại để đề xuất sơ đồ chỗ ngồi tối ưu nhất (Kết hợp Thần số học & Năng lực).
-                                    </p>
-                                    <div className="flex gap-2">
-                                        {/* Dropdown to select class if in advanced mode but no class selected */}
-                                        {!selectedClassId && students.length === 0 && (
-                                            <select 
-                                                onChange={(e) => {
-                                                    setSelectedClassId(e.target.value);
-                                                    const cls = savedClasses.find(c => c.id === e.target.value);
-                                                    if (cls) setStudents(cls.students); // Temp load for calculation
-                                                }}
-                                                className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm outline-none"
-                                            >
-                                                <option value="">-- Chọn lớp đã lưu --</option>
-                                                {savedClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                                            </select>
-                                        )}
-
-                                        <button 
-                                            onClick={() => handleGenerateAdvanced('seating')}
-                                            disabled={advancedLoading}
-                                            className="flex-1 bg-purple-600 text-white font-bold py-2 rounded-lg hover:bg-purple-700 transition flex justify-center items-center gap-2"
-                                        >
-                                            {advancedLoading ? <Loader2 className="animate-spin" size={16}/> : <Zap size={16}/>}
-                                            {advancedLoading ? "Đang sắp xếp..." : "Tạo sơ đồ gợi ý"}
-                                        </button>
-                                    </div>
-                                </div>
-
-                                {advancedResult && (
-                                    <div className="mt-6 bg-white border border-purple-200 rounded-xl p-6 shadow-sm animate-fade-in-up">
-                                        <div className="flex justify-between mb-4">
-                                            <h3 className="font-bold text-slate-800">Kết quả đề xuất</h3>
-                                            <button 
-                                                onClick={() => {
-                                                     const w = window.open('', '_blank');
-                                                     w?.document.write(`<html><body>${advancedResult}</body></html>`);
-                                                     w?.document.close();
-                                                }}
-                                                className="text-xs text-blue-600 hover:underline"
-                                            >
-                                                Mở cửa sổ mới / In
-                                            </button>
-                                        </div>
-                                        <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{__html: advancedResult}} />
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* MODULE 4 CONTENT (With AI) */}
-                        {advancedModule === 'committee' && (
-                             <div className="h-full flex flex-col">
-                                <div className="grid grid-cols-2 gap-4 mb-6">
-                                    {COMMITTEE_ROLES.map((r, i) => (
-                                        <div key={i} className="bg-teal-50 p-3 rounded-lg border border-teal-100 text-sm flex gap-3">
-                                            <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center font-bold text-teal-700 border border-teal-100 shadow-sm shrink-0">
-                                                {r.numbers.join('/')}
-                                            </div>
-                                            <div>
-                                                <div className="font-bold text-teal-800">{r.role}</div>
-                                                <div className="text-slate-600 text-xs">{r.traits}</div>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                {/* AI Action Area */}
-                                <div className="bg-gradient-to-r from-teal-100 to-white p-4 rounded-xl border border-teal-200 mt-auto">
-                                    <div className="flex justify-between items-center mb-2">
-                                        <h4 className="font-bold text-teal-900 flex items-center gap-2"><Sparkles size={16}/> Công cụ AI đề xuất</h4>
-                                        <span className="text-xs text-teal-600 bg-white px-2 py-1 rounded-md border border-teal-100">
-                                            Đang chọn: {selectedClassId ? savedClasses.find(c=>c.id === selectedClassId)?.name : (students.length > 0 ? "Danh sách tải lên" : "Chưa có danh sách")}
-                                        </span>
-                                    </div>
-                                    <p className="text-sm text-slate-600 mb-4">
-                                        AI sẽ tính toán chỉ số Thần số học của từng học sinh để đề xuất đội ngũ Ban Cán Sự phù hợp nhất.
-                                    </p>
-                                    <div className="flex gap-2">
-                                         {/* Dropdown to select class if in advanced mode but no class selected */}
-                                         {!selectedClassId && students.length === 0 && (
-                                            <select 
-                                                onChange={(e) => {
-                                                    setSelectedClassId(e.target.value);
-                                                    const cls = savedClasses.find(c => c.id === e.target.value);
-                                                    if (cls) setStudents(cls.students); // Temp load for calculation
-                                                }}
-                                                className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm outline-none"
-                                            >
-                                                <option value="">-- Chọn lớp đã lưu --</option>
-                                                {savedClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                                            </select>
-                                        )}
-
-                                        <button 
-                                            onClick={() => handleGenerateAdvanced('committee')}
-                                            disabled={advancedLoading}
-                                            className="flex-1 bg-teal-600 text-white font-bold py-2 rounded-lg hover:bg-teal-700 transition flex justify-center items-center gap-2"
-                                        >
-                                            {advancedLoading ? <Loader2 className="animate-spin" size={16}/> : <Users size={16}/>}
-                                            {advancedLoading ? "Đang tính toán..." : "Đề xuất Ban Cán Sự"}
-                                        </button>
-                                    </div>
-                                </div>
-
-                                {advancedResult && (
-                                    <div className="mt-6 bg-white border border-teal-200 rounded-xl p-6 shadow-sm animate-fade-in-up">
-                                         <div className="flex justify-between mb-4">
-                                            <h3 className="font-bold text-slate-800">Kết quả đề xuất</h3>
-                                            <button 
-                                                onClick={() => {
-                                                     const w = window.open('', '_blank');
-                                                     w?.document.write(`<html><body>${advancedResult}</body></html>`);
-                                                     w?.document.close();
-                                                }}
-                                                className="text-xs text-blue-600 hover:underline"
-                                            >
-                                                Mở cửa sổ mới / In
-                                            </button>
-                                        </div>
-                                        <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{__html: advancedResult}} />
-                                    </div>
-                                )}
+                {(advancedModule === 'seating' || advancedModule === 'committee') && (
+                     <div className="max-w-3xl mx-auto space-y-6">
+                         <div className="flex items-center justify-between">
+                             <h3 className="text-xl font-bold text-slate-800">
+                                 {advancedModule === 'seating' ? 'Sắp xếp Sơ đồ Lớp học' : 'Đề xuất Ban Cán sự'}
+                             </h3>
+                             <div className="text-sm text-slate-500">
+                                 {selectedClassId 
+                                    ? `Đang dùng danh sách lớp: ${savedClasses.find(c=>c.id === selectedClassId)?.name}` 
+                                    : students.length > 0 ? `Đang dùng danh sách tải lên (${students.length} HS)` : <span className="text-red-500">Chưa có danh sách HS</span>}
                              </div>
-                        )}
-                    </div>
-                </div>
-            )}
+                         </div>
+
+                         {advancedModule === 'seating' && (
+                             <div className="bg-blue-50 p-4 rounded-xl text-sm text-blue-800 border border-blue-200">
+                                 <p className="font-bold mb-2">Chiến lược: Kết hợp Đa yếu tố (Tối ưu nhất)</p>
+                                 <ul className="list-disc pl-5 space-y-1">
+                                     <li>Thần số học: Ghép cặp bổ trợ tính cách (VD: Số 1 lãnh đạo + Số 9 hòa đồng).</li>
+                                     <li>Năng lực: Đôi bạn cùng tiến.</li>
+                                     <li>Thể chất: Ưu tiên thị lực/chiều cao.</li>
+                                 </ul>
+                             </div>
+                         )}
+
+                         <button 
+                            onClick={() => handleGenerateAdvanced(advancedModule as 'committee'|'seating')}
+                            disabled={advancedLoading || (students.length === 0 && !selectedClassId)}
+                            className="w-full py-4 bg-teal-600 text-white font-bold rounded-xl hover:bg-teal-700 transition shadow-md flex items-center justify-center gap-2 disabled:bg-slate-300"
+                         >
+                             {advancedLoading ? <Loader2 className="animate-spin"/> : <Sparkles/>} 
+                             {advancedModule === 'seating' ? 'Tạo Sơ đồ Chỗ ngồi' : 'Đề xuất Ban Cán sự'}
+                         </button>
+
+                         {advancedResult && (
+                             <div className="mt-6 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm animate-fade-in-up">
+                                 <div className="p-4 bg-slate-50 border-b border-slate-200 font-bold text-slate-700 flex justify-between items-center">
+                                     <span>Kết quả Đề xuất</span>
+                                     <button className="text-blue-600 text-xs hover:underline">Sao chép</button>
+                                 </div>
+                                 <div className="p-6 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: advancedResult }} />
+                             </div>
+                         )}
+                     </div>
+                )}
+             </div>
         </div>
     );
 
     return (
         <div className="h-full flex flex-col bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            {/* Header / Tabs */}
+            {/* ... (Header) ... */}
             <div className="flex-none border-b border-slate-100 p-4 flex items-center justify-between bg-white">
                 <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
                     <button 
@@ -1543,6 +1093,13 @@ const StudentManagement: React.FC = () => {
                         ${viewMode === 'advanced_management' ? 'bg-blue-50 text-blue-700' : 'text-slate-500 hover:bg-slate-50'}`}
                     >
                         <Crown size={16} className="text-orange-500"/> Quản lý cao cấp
+                    </button>
+                    <button 
+                        onClick={() => setViewMode('daily_notes')}
+                        className={`px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-colors flex items-center gap-2
+                        ${viewMode === 'daily_notes' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-50'}`}
+                    >
+                        <StickyNote size={16} /> Ghi chú nhanh
                     </button>
                 </div>
             </div>
@@ -1655,6 +1212,12 @@ const StudentManagement: React.FC = () => {
                 {viewMode === 'student_detail' && renderStudentDetailView()}
                 {viewMode === 'quick_consult' && renderQuickConsultView()}
                 {viewMode === 'advanced_management' && renderAdvancedManagementView()}
+                {viewMode === 'daily_notes' && (
+                    <DailyQuickNotes 
+                        savedClasses={savedClasses} 
+                        onSaveToStudent={handleSaveQuickNoteToStudent}
+                    />
+                )}
             </div>
         </div>
     );

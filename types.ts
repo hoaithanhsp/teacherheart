@@ -22,6 +22,14 @@ export interface Student {
   achievements?: string[]; // Thành tích/Khen thưởng
 }
 
+export interface SavedClass {
+    id: string;
+    name: string;
+    students: Student[];
+    analysisResults: Record<string, string>;
+    createdAt: number;
+}
+
 export interface GeneratedEmail {
   studentId?: string;
   subject: string;
@@ -129,4 +137,22 @@ export interface User {
     fullName: string;
     expiry: string; // Format: 'YYYY-MM-DD' or 'VIP'
     title?: string; // 'Thầy' or 'Cô'
+}
+
+// Quick Notes Types
+export type NoteType = 'violation' | 'reward' | 'psychology' | 'academic' | 'parent_contact' | 'other';
+export type NoteSeverity = 'low' | 'medium' | 'high';
+
+export interface QuickNote {
+    id: string;
+    classId: string; // Link to SavedClass
+    className: string;
+    studentId: string;
+    studentName: string;
+    date: string; // YYYY-MM-DD
+    type: NoteType;
+    content: string;
+    severity?: NoteSeverity;
+    tags?: string[];
+    timestamp: number;
 }

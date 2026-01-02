@@ -1,6 +1,6 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { Student, GeneratedEmail, GenerationConfig, ZaloConfig, AIModelId } from "../types";
+import { Student, GeneratedEmail, GenerationConfig, ZaloConfig, AIModelId, NoteType } from "../types";
 import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, AlignmentType, BorderStyle, ShadingType, VerticalAlign } from 'docx';
 import saveAs from 'file-saver';
 import { COMMITTEE_ROLES, SEATING_STRATEGIES } from "../data/advancedManagementData";
@@ -705,6 +705,55 @@ export const generateSpecialSituationPlan = async (
             config: { systemInstruction: SYSTEM_INSTRUCTION }
         });
         return response.text || "Không thể tạo quy trình.";
+    });
+}
+
+/**
+ * Suggest Quick Note Content
+ */
+export const suggestQuickNoteContent = async (
+    type: NoteType,
+    studentName: string,
+    apiKey: string,
+    model: AIModelId
+): Promise<string> => {
+    const SYSTEM_INSTRUCTION = `
+    Bạn là Trợ lý Giáo viên. Nhiệm vụ: Gợi ý nội dung ghi chú nhanh về học sinh.
+    
+    INPUT: Loại sự việc (Vi phạm/Khen thưởng...), Tên học sinh.
+    
+    YÊU CẦU:
+    - Tạo 5 mẫu câu ngắn gọn (10-20 từ).
+    - Phù hợp môi trường giáo dục Việt Nam.
+    - Có chỗ trống [...] để giáo viên điền thêm chi tiết.
+    - Định dạng: Trả về JSON Array string [ "Mẫu 1", "Mẫu 2", ... ]
+    `;
+
+    const prompt = `
+    Loại ghi chú: ${type}
+    Học sinh: ${studentName}
+    
+    Hãy gợi ý 5 mẫu câu.
+    `;
+
+    return callGeminiWithFallback(apiKey, model, async (ai, currentModel) => {
+        const response = await ai.models.generateContent({
+            model: currentModel,
+            contents: prompt,
+            config: { 
+                systemInstruction: SYSTEM_INSTRUCTION,
+                responseMimeType: "application/json" 
+            }
+        });
+        
+        const jsonText = response.text || "[]";
+        try {
+            const arr = JSON.parse(jsonText);
+            if (Array.isArray(arr)) return JSON.stringify(arr); // Return as JSON string for parsing in UI
+            return JSON.stringify([]);
+        } catch (e) {
+            return JSON.stringify([]);
+        }
     });
 }
 
