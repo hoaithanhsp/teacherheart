@@ -1558,14 +1558,13 @@ const StudentManagement: React.FC = () => {
                              
                              <h3 className="text-xl font-bold text-slate-800 mb-2">Tải lên danh sách học sinh</h3>
                              
-                             <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6 text-sm text-blue-800 text-left">
-                                <p className="font-bold mb-2 flex items-center gap-2"><AlertCircle size={16}/> Hướng dẫn chuẩn bị file Excel:</p>
-                                <p className="mb-2">Thầy/Cô vui lòng chuẩn bị file Excel (.xlsx, .xls) với các cột sau:</p>
-                                <ul className="list-disc pl-5 space-y-1">
-                                    <li>Cột <strong>Họ và tên</strong></li>
-                                    <li>Cột <strong>Ngày sinh</strong> (định dạng ngày/tháng/năm)</li>
-                                    <li>Cột <strong>Lớp</strong></li>
-                                </ul>
+                             <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 mb-6 text-sm text-blue-800">
+                                 <div className="flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 flex-wrap">
+                                    <span className="font-bold flex items-center gap-1"><AlertCircle size={16}/> File Excel cần có cột:</span>
+                                    <span className="font-semibold bg-white px-2 py-0.5 rounded border border-blue-200 shadow-sm">Họ và tên</span>
+                                    <span className="font-semibold bg-white px-2 py-0.5 rounded border border-blue-200 shadow-sm">Ngày sinh (dd/mm/yyyy)</span>
+                                    <span className="font-semibold bg-white px-2 py-0.5 rounded border border-blue-200 shadow-sm">Lớp</span>
+                                 </div>
                              </div>
                              
                              <div className="relative">
@@ -1586,6 +1585,32 @@ const StudentManagement: React.FC = () => {
 
                         {students.length > 0 && (
                             <div className="mt-8 w-full animate-fade-in-up">
+                                <div className="mb-6 p-4 bg-teal-50 border border-teal-100 rounded-xl flex items-center justify-between shadow-sm">
+                                    <div>
+                                        <h4 className="font-bold text-teal-800 flex items-center gap-2"><Sparkles size={18} className="text-teal-600"/> Phân tích Thần số học & Tâm lý</h4>
+                                        <p className="text-xs text-teal-600 mt-1">Phân tích sâu cho toàn bộ danh sách (Mất khoảng vài phút)</p>
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <button 
+                                            onClick={handleAnalyzeAll}
+                                            disabled={isAnalyzing}
+                                            className="bg-teal-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-teal-700 transition shadow-md flex items-center gap-2 disabled:bg-slate-400"
+                                        >
+                                            {isAnalyzing ? <Loader2 className="animate-spin" size={18}/> : <Sparkles size={18}/>}
+                                            {isAnalyzing ? `Đang xử lý ${Object.keys(analysisResults).length}/${students.length}...` : "Phân tích ngay"}
+                                        </button>
+
+                                        {Object.keys(analysisResults).length > 0 && !isAnalyzing && (
+                                            <button 
+                                                onClick={handleDownloadWord}
+                                                className="bg-blue-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-blue-700 transition shadow-md flex items-center gap-2 animate-fade-in"
+                                            >
+                                                <FileText size={18} /> Tải báo cáo Word
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
                                 <div className="flex justify-between items-center mb-4">
                                     <h3 className="font-bold text-slate-700 flex items-center gap-2"><CheckCircle size={18} className="text-green-500"/> Đã tìm thấy {students.length} học sinh</h3>
                                     <div className="flex gap-2">
@@ -1619,32 +1644,6 @@ const StudentManagement: React.FC = () => {
                                             ))}
                                         </tbody>
                                     </table>
-                                </div>
-                                
-                                <div className="mt-6 p-4 bg-teal-50 border border-teal-100 rounded-xl flex items-center justify-between">
-                                    <div>
-                                        <h4 className="font-bold text-teal-800">Phân tích Thần số học & Tâm lý</h4>
-                                        <p className="text-xs text-teal-600">Phân tích sâu cho toàn bộ danh sách (Mất khoảng vài phút)</p>
-                                    </div>
-                                    <div className="flex gap-2">
-                                        <button 
-                                            onClick={handleAnalyzeAll}
-                                            disabled={isAnalyzing}
-                                            className="bg-teal-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-teal-700 transition shadow-md flex items-center gap-2"
-                                        >
-                                            {isAnalyzing ? <Loader2 className="animate-spin" size={18}/> : <Sparkles size={18}/>}
-                                            {isAnalyzing ? `Đang xử lý ${Object.keys(analysisResults).length}/${students.length}...` : "Phân tích ngay"}
-                                        </button>
-
-                                        {Object.keys(analysisResults).length > 0 && !isAnalyzing && (
-                                            <button 
-                                                onClick={handleDownloadWord}
-                                                className="bg-blue-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-blue-700 transition shadow-md flex items-center gap-2 animate-fade-in"
-                                            >
-                                                <FileText size={18} /> Tải báo cáo Word
-                                            </button>
-                                        )}
-                                    </div>
                                 </div>
                             </div>
                         )}

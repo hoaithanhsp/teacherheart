@@ -360,6 +360,19 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
                     <p className="text-teal-50 text-lg mb-8 leading-relaxed max-w-2xl">
                         Tải lên danh sách (Excel/PDF) có Ngày Sinh. AI sẽ tính toán các chỉ số Thần số học và đưa ra lời khuyên giáo dục sâu sắc cho từng em.
                     </p>
+
+                    {/* COMPACT INSTRUCTION */}
+                    <div className="bg-white/10 border border-white/20 rounded-xl p-4 mb-8 flex items-start gap-4 max-w-2xl backdrop-blur-sm">
+                        <div className="p-2 bg-white/20 rounded-lg shrink-0">
+                            <FileSpreadsheet size={24} className="text-white" />
+                        </div>
+                        <div>
+                            <h3 className="font-bold text-white text-sm mb-1 uppercase tracking-wider">Mẫu Excel nhập vào</h3>
+                            <p className="text-teal-50 text-sm">
+                                Cần file có các cột: <span className="font-bold text-white">STT, Họ tên, Ngày sinh, Lớp, Điểm môn học, có thể bổ sung thêm số ngày nghỉ, Vi phạm, Khen thưởng </span>.
+                            </p>
+                        </div>
+                    </div>
                     
                     <button 
                         onClick={() => fileInputRef.current?.click()}
@@ -377,118 +390,6 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
                         onChange={handleFileUpload}
                         disabled={analyzingFile}
                     />
-                </div>
-            </div>
-
-            {/* INSTRUCTION & DEMO GRID */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                
-                {/* CARD 1: INPUT SAMPLE */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-3 mb-4">
-                        <div className="p-2 bg-green-100 text-green-600 rounded-lg">
-                            <FileSpreadsheet size={24} />
-                        </div>
-                        <div>
-                            <h3 className="font-bold text-slate-800 text-lg">1. Mẫu Excel nhập vào</h3>
-                            <p className="text-slate-500 text-sm">Chỉ cần 4 cột đơn giản: STT, Họ tên, Ngày sinh, Lớp</p>
-                        </div>
-                    </div>
-
-                    <div className="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
-                        <div className="bg-green-50 px-4 py-2 border-b border-green-100 flex justify-between items-center">
-                            <span className="text-xs font-bold text-green-700 uppercase tracking-wider">Mẫu Excel nhập vào</span>
-                        </div>
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="bg-white border-b border-slate-100 text-slate-500">
-                                    <th className="px-4 py-3 font-semibold text-left w-12">STT</th>
-                                    <th className="px-4 py-3 font-semibold text-left">Họ và tên</th>
-                                    <th className="px-4 py-3 font-semibold text-center">Ngày sinh</th>
-                                    <th className="px-4 py-3 font-semibold text-center">Lớp</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                <tr>
-                                    <td className="px-4 py-2.5 text-slate-400">1</td>
-                                    <td className="px-4 py-2.5 font-medium text-slate-700">Nguyễn Minh Khang</td>
-                                    <td className="px-4 py-2.5 text-center text-slate-600">11/02/2010</td>
-                                    <td className="px-4 py-2.5 text-center text-slate-600">10A</td>
-                                </tr>
-                                <tr>
-                                    <td className="px-4 py-2.5 text-slate-400">2</td>
-                                    <td className="px-4 py-2.5 font-medium text-slate-700">Hà Văn Thắng</td>
-                                    <td className="px-4 py-2.5 text-center text-slate-600">12/03/2010</td>
-                                    <td className="px-4 py-2.5 text-center text-slate-600">10A</td>
-                                </tr>
-                                <tr>
-                                    <td className="px-4 py-2.5 text-slate-400">3</td>
-                                    <td className="px-4 py-2.5 font-medium text-slate-700">...</td>
-                                    <td className="px-4 py-2.5 text-center text-slate-600">...</td>
-                                    <td className="px-4 py-2.5 text-center text-slate-600">...</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                {/* CARD 2: OUTPUT PREVIEW */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
-                    <div className="flex items-center gap-3 mb-4">
-                        <div className="p-2 bg-teal-100 text-teal-600 rounded-lg">
-                            <Sparkles size={24} />
-                        </div>
-                        <div>
-                            <h3 className="font-bold text-slate-800 text-lg">2. Kết quả phân tích</h3>
-                            <p className="text-slate-500 text-sm">AI phân tích sâu sắc về tính cách & phương pháp học</p>
-                        </div>
-                    </div>
-
-                    <div className="relative bg-slate-50 rounded-xl border border-slate-200 p-4">
-                        {/* Fake Content Cards */}
-                        <div className="bg-teal-600 text-white text-xs font-bold px-3 py-1.5 rounded mb-3 inline-block">
-                            BÁO CÁO CHI TIẾT DÀNH RIÊNG CHO ĐẶNG MINH HẢI
-                        </div>
-                        <div className="grid grid-cols-2 gap-3 mb-3">
-                            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
-                                <div className="flex items-center gap-1 text-[10px] font-bold text-teal-700 uppercase mb-1">
-                                    <Sparkles size={12}/> TỔNG QUAN TÍNH CÁCH
-                                </div>
-                                <p className="text-xs text-slate-600 leading-snug">
-                                    Người Truyền Cảm Hứng - Sáng tạo, lạc quan, hoạt ngôn và hài hước. Con là tâm điểm của sự chú ý.
-                                </p>
-                            </div>
-                            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
-                                <div className="flex items-center gap-1 text-[10px] font-bold text-purple-700 uppercase mb-1">
-                                    <BrainCircuit size={12}/> PHONG CÁCH HỌC TẬP
-                                </div>
-                                <p className="text-xs text-slate-600 leading-snug">
-                                    Học qua hình ảnh, âm nhạc, câu chuyện, trò chơi (Gamification).
-                                </p>
-                            </div>
-                            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
-                                <div className="flex items-center gap-1 text-[10px] font-bold text-red-600 uppercase mb-1">
-                                    <Target size={12}/> KHIẾU NĂNG LỰC TẬP TRUNG
-                                </div>
-                                <p className="text-xs text-slate-600 leading-snug">
-                                    Thấp, đặc biệt với những chủ đề không hứng thú. Cần sự mới mẻ liên tục.
-                                </p>
-                            </div>
-                            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
-                                <div className="flex items-center gap-1 text-[10px] font-bold text-orange-600 uppercase mb-1">
-                                    <Lightbulb size={12}/> ĐỘNG LỰC HỌC TẬP
-                                </div>
-                                <p className="text-xs text-slate-600 leading-snug">
-                                    Niềm vui, sự hứng thú, được thể hiện bản thân và nhận lời khen ngợi.
-                                </p>
-                            </div>
-                        </div>
-                        <div className="flex justify-center">
-                             <span className="bg-slate-800 text-white text-[10px] px-3 py-1 rounded-full flex items-center gap-1">
-                                 Thiết lập lộ trình học <ArrowRight size={10}/>
-                             </span>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
