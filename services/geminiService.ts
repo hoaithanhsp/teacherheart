@@ -708,6 +708,52 @@ export const generateSpecialSituationPlan = async (
     });
 }
 
+// --- REPORT GENERATION FUNCTIONS ---
+
+export const generateClassReportAssessment = async (
+    stats: any,
+    topStudents: any[],
+    apiKey: string,
+    model: AIModelId
+): Promise<string> => {
+    const SYSTEM_INSTRUCTION = `
+    Bạn là Giáo viên chủ nhiệm (GVCN) có kinh nghiệm.
+    Nhiệm vụ: Viết phần "ĐÁNH GIÁ CHUNG CỦA GVCN" cho Báo cáo Tổng kết Lớp học.
+    
+    YÊU CẦU:
+    - Dựa trên số liệu thống kê được cung cấp.
+    - Giọng văn: Chuyên nghiệp, khách quan, vừa ghi nhận thành tích, vừa chỉ ra hạn chế một cách xây dựng.
+    - Cấu trúc:
+      1. Tổng quan: Nhận xét về tinh thần học tập và nề nếp chung.
+      2. Điểm mạnh: Nêu bật các thành tích (Tỷ lệ Giỏi, Khen thưởng...).
+      3. Hạn chế: Chỉ ra các vấn đề cần khắc phục (Nếu có vi phạm, điểm yếu...).
+      4. Phương hướng: Đề xuất ngắn gọn cho giai đoạn tới.
+    - Độ dài: 150-200 từ.
+    `;
+
+    const prompt = `
+    Dữ liệu lớp học:
+    - Sĩ số: ${stats.totalStudents}
+    - Học lực: Giỏi (${stats.excellent}), Khá (${stats.good}), TB (${stats.average}), Yếu (${stats.weak})
+    - Điểm trung bình lớp: ${stats.classAverageScore}
+    - Hạnh kiểm/Nề nếp: Tốt (${stats.conductGood}), Vi phạm (${stats.totalViolations} lượt)
+    - Số học sinh được khen thưởng: ${stats.totalRewards}
+    
+    Học sinh tiêu biểu: ${topStudents.map(s => `${s.name} (${s.averageScore})`).join(', ')}
+
+    Hãy viết đoạn đánh giá tổng kết.
+    `;
+
+    return callGeminiWithFallback(apiKey, model, async (ai, currentModel) => {
+        const response = await ai.models.generateContent({
+            model: currentModel,
+            contents: prompt,
+            config: { systemInstruction: SYSTEM_INSTRUCTION }
+        });
+        return response.text || "Không thể tạo đánh giá.";
+    });
+}
+
 export const extractStudentListFromFiles = async (
     fileData: string, 
     mimeType: string,
@@ -716,9 +762,19 @@ export const extractStudentListFromFiles = async (
 ): Promise<Student[]> => {
     const SYSTEM_INSTRUCTION = `
     Trích xuất danh sách học sinh từ file (Excel/PDF/Image).
-    Quan trọng: Cần lấy NGÀY SINH (DOB) và định dạng chuẩn dd/mm/yyyy.
-    Output JSON Array: { name, className, dob, detailedScores: {}, behavior }.
-    Nếu không có ngày sinh, để trống.
+    
+    Output JSON Array với các trường sau:
+    - name (String): Họ và tên
+    - dob (String): Ngày sinh (dd/mm/yyyy)
+    - className (String): Lớp
+    - averageScore (Number): Điểm trung bình môn (nếu có cột TB, TBHK, TBC...)
+    - conduct (String): Hạnh kiểm (Tốt, Khá, TB, Yếu)
+    - absenceCount (Number): Số ngày nghỉ (có phép + không phép)
+    - violationCount (Number): Số lần vi phạm/lỗi
+    - achievements (Array String): Các thành tích/khen thưởng (nếu có)
+    - detailedScores (Object): Điểm các môn (Toán, Văn, Anh...)
+    
+    Nếu không có dữ liệu, hãy để trống hoặc null.
     `;
 
     const parts = [];
@@ -752,6 +808,11 @@ export const extractStudentListFromFiles = async (
             detailedScores: item.detailedScores || {},
             behavior: item.behavior || '',
             progress: item.progress || '',
+            averageScore: item.averageScore ? parseFloat(item.averageScore) : undefined,
+            conduct: item.conduct || '',
+            absenceCount: item.absenceCount || 0,
+            violationCount: item.violationCount || 0,
+            achievements: item.achievements || []
         }));
     });
 }

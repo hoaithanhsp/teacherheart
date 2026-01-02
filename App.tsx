@@ -8,10 +8,11 @@ import ZaloGroupForm from './components/ZaloGroupForm';
 import SettingsModal from './components/SettingsModal';
 import LoginScreen from './components/LoginScreen';
 import StudentManagement from './components/StudentManagement';
+import ComprehensiveReport from './components/ComprehensiveReport';
 import { ApiKeyProvider, useApiKey } from './contexts/ApiKeyContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { generateEmailContent, generateZaloContent } from './services/geminiService';
-import { GraduationCap, User, Users, Heart, MessageCircle, Settings, AlertTriangle, Facebook, Phone, Clock, LogOut, Crown, Gem, CheckCircle, Landmark } from 'lucide-react';
+import { GraduationCap, User, Users, Heart, MessageCircle, Settings, AlertTriangle, Facebook, Phone, Clock, LogOut, Crown, Gem, CheckCircle, Landmark, FileText } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 // Component to display countdown timer
@@ -163,6 +164,14 @@ const AppContent: React.FC = () => {
                     <Crown size={18} />
                     <span className="hidden md:inline text-red-600">Quản lý HS - VIP</span>
                 </button>
+                 <button
+                    onClick={() => setMode(AppMode.REPORT)}
+                    className={`flex items-center gap-2 px-3 md:px-4 py-2 rounded-lg text-sm font-bold transition-all duration-200 whitespace-nowrap
+                    ${mode === AppMode.REPORT ? 'bg-purple-50 text-purple-600 shadow-sm ring-1 ring-purple-200' : 'text-slate-500 hover:text-purple-600'}`}
+                >
+                    <FileText size={18} />
+                    <span className="hidden md:inline">Báo cáo tổng hợp</span>
+                </button>
                 <button
                     onClick={() => setMode(AppMode.VIP_UPGRADE)}
                     className={`flex items-center gap-2 px-3 md:px-4 py-2 rounded-lg text-sm font-bold transition-all duration-200 whitespace-nowrap
@@ -206,6 +215,10 @@ const AppContent: React.FC = () => {
         {mode === AppMode.STUDENT_MANAGEMENT ? (
             <div className="h-full w-full p-4 lg:p-6 overflow-hidden">
                 <StudentManagement />
+            </div>
+        ) : mode === AppMode.REPORT ? (
+             <div className="h-full w-full p-4 lg:p-6 overflow-hidden">
+                <ComprehensiveReport />
             </div>
         ) : mode === AppMode.VIP_UPGRADE ? (
             <div className="h-full flex items-center justify-center p-6 overflow-y-auto bg-slate-50/50">

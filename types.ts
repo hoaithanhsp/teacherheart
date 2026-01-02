@@ -13,6 +13,13 @@ export interface Student {
   // Detailed scores for Report Generation
   detailedScores?: { [subject: string]: number | string };
   dob?: string; // Date of birth
+  
+  // New fields for Comprehensive Report
+  averageScore?: number; // Điểm trung bình
+  conduct?: string; // Hạnh kiểm (Tốt, Khá, TB...)
+  absenceCount?: number; // Số ngày nghỉ
+  violationCount?: number; // Số lỗi vi phạm
+  achievements?: string[]; // Thành tích/Khen thưởng
 }
 
 export interface GeneratedEmail {
@@ -27,6 +34,7 @@ export enum AppMode {
   ZALO = 'ZALO',
   STUDENT_MANAGEMENT = 'STUDENT_MANAGEMENT',
   VIP_UPGRADE = 'VIP_UPGRADE',
+  REPORT = 'REPORT', // New mode
 }
 
 export type ProcessingStatus = 'idle' | 'loading' | 'success' | 'error';
