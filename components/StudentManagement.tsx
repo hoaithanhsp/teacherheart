@@ -1626,14 +1626,25 @@ const StudentManagement: React.FC = () => {
                                         <h4 className="font-bold text-teal-800">Phân tích Thần số học & Tâm lý</h4>
                                         <p className="text-xs text-teal-600">Phân tích sâu cho toàn bộ danh sách (Mất khoảng vài phút)</p>
                                     </div>
-                                    <button 
-                                        onClick={handleAnalyzeAll}
-                                        disabled={isAnalyzing}
-                                        className="bg-teal-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-teal-700 transition shadow-md flex items-center gap-2"
-                                    >
-                                        {isAnalyzing ? <Loader2 className="animate-spin" size={18}/> : <Sparkles size={18}/>}
-                                        {isAnalyzing ? `Đang xử lý ${Object.keys(analysisResults).length}/${students.length}...` : "Phân tích ngay"}
-                                    </button>
+                                    <div className="flex gap-2">
+                                        <button 
+                                            onClick={handleAnalyzeAll}
+                                            disabled={isAnalyzing}
+                                            className="bg-teal-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-teal-700 transition shadow-md flex items-center gap-2"
+                                        >
+                                            {isAnalyzing ? <Loader2 className="animate-spin" size={18}/> : <Sparkles size={18}/>}
+                                            {isAnalyzing ? `Đang xử lý ${Object.keys(analysisResults).length}/${students.length}...` : "Phân tích ngay"}
+                                        </button>
+
+                                        {Object.keys(analysisResults).length > 0 && !isAnalyzing && (
+                                            <button 
+                                                onClick={handleDownloadWord}
+                                                className="bg-blue-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-blue-700 transition shadow-md flex items-center gap-2 animate-fade-in"
+                                            >
+                                                <FileText size={18} /> Tải báo cáo Word
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         )}

@@ -1,7 +1,7 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 import { Student, GeneratedEmail, GenerationConfig, ZaloConfig, AIModelId } from "../types";
-import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, AlignmentType, BorderStyle, ShadingType } from 'docx';
+import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, AlignmentType, BorderStyle, ShadingType, VerticalAlign } from 'docx';
 import saveAs from 'file-saver';
 import { COMMITTEE_ROLES, SEATING_STRATEGIES } from "../data/advancedManagementData";
 
@@ -405,11 +405,11 @@ export const generatePersonalityAnalysis = async (
     10. KẾT LUẬN & KHUYẾN NGHỊ
 
     Định dạng Card:
-    <div class="bg-white p-4 rounded-xl border border-teal-100 shadow-sm">
-       <div class="flex items-center gap-2 mb-2 text-teal-700 font-bold uppercase text-xs tracking-wider">
+    <div class="bg-white p-4 rounded-xl border border-teal-100 shadow-sm analysis-card">
+       <div class="flex items-center gap-2 mb-2 text-teal-700 font-bold uppercase text-xs tracking-wider card-title">
            [Icon] [Tiêu đề]
        </div>
-       <div class="text-sm text-slate-600 leading-relaxed">
+       <div class="text-sm text-slate-600 leading-relaxed card-content">
            [Nội dung phân tích]
        </div>
     </div>
@@ -757,137 +757,184 @@ export const extractStudentListFromFiles = async (
 }
 
 /**
- * Export Analysis to Docx with beautiful formatting
+ * Export Analysis to Docx with beautiful professional Table layout
  */
 export const exportStudentAnalysesToDocx = async (
     students: Student[],
     analysisResults: Record<string, string>,
     className: string
 ) => {
-    // Helper to strip HTML tags for Word
-    const stripHtml = (html: string) => {
-        const tmp = document.createElement("DIV");
-        tmp.innerHTML = html;
-        // Logic to extract text meaningfully from the Cards format we created
-        // We look for the Title (in uppercase usually in our prompt) and the Content
-        // But for simplicity in DOCX, we will just grab text content and try to format headers
-        return tmp.textContent || "";
-    };
-
-    // Advanced Parser to convert HTML Grid to Word Tables/Paragraphs
-    const parseAnalysisToDocxNodes = (html: string) => {
+    // Advanced Parser to convert HTML Grid to structured data
+    const parseAnalysisToData = (html: string) => {
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, 'text/html');
-        const cards = Array.from(doc.querySelectorAll('div.bg-white')); // Select our card divs
-
-        const nodes: any[] = [];
+        // The prompt asks for <div class="... analysis-card">...</div> but sometimes AI might miss classes.
+        // We look for divs that likely contain the content.
+        const cards = Array.from(doc.querySelectorAll('div')); 
+        
+        const extractedItems: {title: string, content: string}[] = [];
 
         cards.forEach(card => {
-            const titleEl = card.querySelector('.font-bold');
-            const contentEl = card.querySelector('.text-slate-600');
+            // Try to find title and content based on common structure or specific classes if present
+            // Strategy: Look for the first child with bold/uppercase text as Title, remaining as Content
+            // OR look for our specific requested classes
+            let titleEl = card.querySelector('.card-title') || card.querySelector('.font-bold');
+            let contentEl = card.querySelector('.card-content') || card.querySelector('.text-slate-600');
             
-            const title = titleEl?.textContent?.trim() || "Mục phân tích";
-            const content = contentEl?.textContent?.trim() || "";
+            // Heuristic fallback if classes are missing:
+            // If a div has exactly 2 children divs, first is title, second is content
+            if (!titleEl && !contentEl && card.children.length >= 2) {
+                 titleEl = card.children[0];
+                 contentEl = card.children[1];
+            }
 
-            nodes.push(
-                new Paragraph({
-                    children: [
-                        new TextRun({ text: "• " + title, bold: true, color: "008080", size: 24 }),
-                    ],
-                    spacing: { before: 100 }
-                }),
-                new Paragraph({
-                    children: [new TextRun({ text: content, size: 22 })],
-                    spacing: { after: 100 }
-                })
-            );
+            if (titleEl && contentEl) {
+                const title = titleEl.textContent?.trim() || "Mục phân tích";
+                const content = contentEl.textContent?.trim() || "";
+                
+                // Avoid duplicates or nested divs picking up same content
+                if(content.length > 10 && !extractedItems.some(i => i.title === title)) {
+                    extractedItems.push({ title, content });
+                }
+            }
         });
 
-        return nodes;
+        return extractedItems;
     };
 
-    const studentSections = students.filter(s => analysisResults[s.id]).map(student => {
-        const analysisNodes = parseAnalysisToDocxNodes(analysisResults[student.id]);
+    const createStudentTable = (student: Student, analysisItems: {title: string, content: string}[]) => {
+        // Create rows for the table. Since it's 2 columns, we pair items.
+        const dataRows: TableRow[] = [];
+        
+        for (let i = 0; i < analysisItems.length; i += 2) {
+            const item1 = analysisItems[i];
+            const item2 = analysisItems[i+1];
 
-        return [
-            // Student Header Box
-            new Table({
-                width: { size: 100, type: WidthType.PERCENTAGE },
-                borders: {
-                    top: { style: BorderStyle.SINGLE, size: 12, color: "008080" },
-                    bottom: { style: BorderStyle.SINGLE, size: 12, color: "008080" },
-                    left: { style: BorderStyle.SINGLE, size: 12, color: "008080" },
-                    right: { style: BorderStyle.SINGLE, size: 12, color: "008080" },
-                },
-                rows: [
-                    new TableRow({
+            const cells = [
+                // Cell 1
+                new TableCell({
+                    children: [
+                        new Paragraph({
+                            children: [new TextRun({ text: item1.title, bold: true, color: "008080", size: 22 })],
+                            spacing: { after: 100 }
+                        }),
+                        new Paragraph({
+                            children: [new TextRun({ text: item1.content, size: 22 })],
+                        })
+                    ],
+                    width: { size: 50, type: WidthType.PERCENTAGE },
+                    margins: { top: 150, bottom: 150, left: 150, right: 150 },
+                    borders: {
+                        top: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+                        bottom: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+                        left: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+                        right: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+                    }
+                })
+            ];
+
+            // Cell 2 (Check if exists)
+            if (item2) {
+                cells.push(
+                    new TableCell({
                         children: [
-                            new TableCell({
-                                children: [
-                                    new Paragraph({
-                                        children: [new TextRun({ text: student.name.toUpperCase(), bold: true, size: 32, color: "FFFFFF" })],
-                                        alignment: AlignmentType.CENTER
-                                    }),
-                                    new Paragraph({
-                                        children: [new TextRun({ text: `Ngày sinh: ${student.dob || 'N/A'}`, color: "E0F2F1", size: 20 })],
-                                        alignment: AlignmentType.CENTER
-                                    })
-                                ],
-                                shading: { fill: "008080", type: ShadingType.CLEAR, color: "auto" },
-                                verticalAlign: "center",
-                                margins: { top: 100, bottom: 100, left: 100, right: 100 }
+                            new Paragraph({
+                                children: [new TextRun({ text: item2.title, bold: true, color: "008080", size: 22 })],
+                                spacing: { after: 100 }
+                            }),
+                            new Paragraph({
+                                children: [new TextRun({ text: item2.content, size: 22 })],
                             })
-                        ]
+                        ],
+                        width: { size: 50, type: WidthType.PERCENTAGE },
+                        margins: { top: 150, bottom: 150, left: 150, right: 150 },
+                         borders: {
+                            top: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+                            bottom: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+                            left: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+                            right: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+                        }
                     })
-                ]
-            }),
-            // Spacing
-            new Paragraph({ text: "", spacing: { after: 200 } }),
-            
-            // Content Container (Visual Border)
-            new Table({
-                width: { size: 100, type: WidthType.PERCENTAGE },
-                borders: {
-                    top: { style: BorderStyle.DOTTED, size: 6, color: "CCCCCC" },
-                    bottom: { style: BorderStyle.DOTTED, size: 6, color: "CCCCCC" },
-                    left: { style: BorderStyle.DOTTED, size: 6, color: "CCCCCC" },
-                    right: { style: BorderStyle.DOTTED, size: 6, color: "CCCCCC" },
-                },
-                rows: [
-                    new TableRow({
-                        children: [
-                            new TableCell({
-                                children: analysisNodes,
-                                margins: { top: 200, bottom: 200, left: 200, right: 200 }
-                            })
-                        ]
-                    })
-                ]
-            }),
-            // Page Break
-            new Paragraph({
-                children: [],
-                pageBreakBefore: true
-            })
-        ];
-    }).flat();
+                );
+            } else {
+                 // Empty cell filler if odd number of items
+                 cells.push(new TableCell({ children: [], width: { size: 50, type: WidthType.PERCENTAGE }}));
+            }
+
+            dataRows.push(new TableRow({ children: cells }));
+        }
+
+        return new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            rows: [
+                // Header Row (Student Name)
+                new TableRow({
+                    children: [
+                        new TableCell({
+                            children: [
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({ text: `HỌC SINH: ${student.name.toUpperCase()}`, bold: true, size: 28, color: "FFFFFF" }),
+                                    ],
+                                    alignment: AlignmentType.CENTER
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({ text: `Ngày sinh: ${student.dob || '...'}  |  Lớp: ${student.className || '...'}`, color: "E0F2F1", size: 20 }),
+                                    ],
+                                    alignment: AlignmentType.CENTER
+                                })
+                            ],
+                            columnSpan: 2,
+                            shading: { fill: "008080" },
+                            verticalAlign: VerticalAlign.CENTER,
+                            margins: { top: 200, bottom: 200 }
+                        })
+                    ]
+                }),
+                ...dataRows
+            ],
+        });
+    }
+
+    const sections = [];
+
+    // Title Page (Optional, just simple Header for now)
+    sections.push(
+        new Paragraph({
+            children: [new TextRun({ text: `BÁO CÁO PHÂN TÍCH TÂM LÝ & THẦN SỐ HỌC`, bold: true, size: 36, color: "008080" })],
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 400, after: 200 }
+        }),
+        new Paragraph({
+             children: [new TextRun({ text: `LỚP: ${className.toUpperCase()}`, bold: true, size: 28, color: "333333" })],
+             alignment: AlignmentType.CENTER,
+             spacing: { after: 800 }
+        })
+    );
+
+    // Generate Tables for each student
+    students.forEach(student => {
+        if (analysisResults[student.id]) {
+            const data = parseAnalysisToData(analysisResults[student.id]);
+            if (data.length > 0) {
+                sections.push(
+                    createStudentTable(student, data),
+                    new Paragraph({ text: "", spacing: { after: 600 }, pageBreakBefore: true }) // Page break after each student
+                );
+            }
+        }
+    });
 
     const doc = new Document({
         sections: [{
             properties: {},
-            children: [
-                new Paragraph({
-                    children: [new TextRun({ text: `BÁO CÁO PHÂN TÍCH TÂM LÝ HỌC SINH - LỚP ${className.toUpperCase()}`, bold: true, size: 40, color: "008080" })],
-                    alignment: AlignmentType.CENTER,
-                    spacing: { after: 800 }
-                }),
-                ...studentSections
-            ],
+            children: sections,
         }],
     });
 
     Packer.toBlob(doc).then(blob => {
-        saveAs(blob, `Phan_Tich_Tam_Ly_Lop_${className || 'Moi'}.docx`);
+        saveAs(blob, `Bao_Cao_Tam_Ly_Lop_${className || 'Moi'}.docx`);
     });
 }
 

@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import { Student, GeneratedEmail, GenerationConfig } from '../types';
 import { Upload, FileSpreadsheet, Play, Check, AlertCircle, Loader2, Download, SlidersHorizontal, FileText, File, FileType, CheckCircle as IconCheckCircle, XCircle, ArrowRight, Sparkles, Table as TableIcon, BrainCircuit, Lightbulb, Target } from 'lucide-react';
 import { generateEmailContent, generateStudentReport, extractStudentListFromFiles } from '../services/geminiService';
-import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, AlignmentType, BorderStyle } from 'docx';
+import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, AlignmentType, BorderStyle, VerticalAlign } from 'docx';
 import { useApiKey } from '../contexts/ApiKeyContext';
 import { useAuth } from '../contexts/AuthContext';
 import saveAs from 'file-saver';
@@ -240,44 +240,52 @@ const BatchUpload: React.FC<BatchUploadProps> = ({ onBatchComplete }) => {
                                     })],
                                     columnSpan: 2,
                                     shading: { fill: "008080" }, // Dark Teal Background
-                                    verticalAlign: "center",
+                                    verticalAlign: VerticalAlign.CENTER,
                                 }),
                             ],
                         }),
                          new TableRow({
                             children: [
                                 new TableCell({
-                                    children: [new Paragraph({ text: "THÔNG TIN", bold: true, color: "005555" })],
+                                    children: [new Paragraph({ 
+                                        children: [new TextRun({ text: "THÔNG TIN", bold: true, color: "005555" })] 
+                                    })],
                                     width: { size: 20, type: WidthType.PERCENTAGE },
                                     shading: { fill: "E0F2F1" },
-                                    verticalAlign: "center",
+                                    verticalAlign: VerticalAlign.CENTER,
                                 }),
                                 new TableCell({
                                     children: [new Paragraph({
                                         text: `Lớp: ${student.className || '...'}  |  Ngày sinh: ${student.dob || '...'}`,
                                         alignment: AlignmentType.LEFT
                                     })],
-                                    verticalAlign: "center",
+                                    verticalAlign: VerticalAlign.CENTER,
                                 }),
                             ],
                         }),
                         new TableRow({
                             children: [
                                 new TableCell({
-                                    children: [new Paragraph({ text: "ĐIỂM SỐ", bold: true, color: "005555" })],
+                                    children: [new Paragraph({ 
+                                        children: [new TextRun({ text: "ĐIỂM SỐ", bold: true, color: "005555" })] 
+                                    })],
                                     shading: { fill: "E0F2F1" },
-                                    verticalAlign: "center",
+                                    verticalAlign: VerticalAlign.CENTER,
                                 }),
                                 new TableCell({
-                                    children: [new Paragraph({ text: scoresText, italics: true })],
-                                    verticalAlign: "center",
+                                    children: [new Paragraph({ 
+                                        children: [new TextRun({ text: scoresText, italics: true })]
+                                    })],
+                                    verticalAlign: VerticalAlign.CENTER,
                                 }),
                             ],
                         }),
                          new TableRow({
                             children: [
                                 new TableCell({
-                                    children: [new Paragraph({ text: "NHẬN XÉT CỦA GVCN", bold: true, color: "005555" })],
+                                    children: [new Paragraph({ 
+                                        children: [new TextRun({ text: "NHẬN XÉT CỦA GVCN", bold: true, color: "005555" })] 
+                                    })],
                                     columnSpan: 2,
                                     shading: { fill: "B2DFDB" } // Medium Teal
                                 }),
