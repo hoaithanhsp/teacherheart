@@ -12,8 +12,41 @@ import ComprehensiveReport from './components/ComprehensiveReport';
 import { ApiKeyProvider, useApiKey } from './contexts/ApiKeyContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { generateEmailContent, generateZaloContent } from './services/geminiService';
-import { GraduationCap, User, Users, Heart, MessageCircle, Settings, AlertTriangle, Facebook, Phone, Clock, LogOut, Crown, Gem, CheckCircle, Landmark, FileText } from 'lucide-react';
+import { GraduationCap, User, Users, Heart, MessageCircle, Settings, AlertTriangle, Facebook, Phone, Clock, LogOut, Crown, Gem, CheckCircle, Landmark, FileText, Eye } from 'lucide-react';
 import * as XLSX from 'xlsx';
+
+// Component to display visit count
+const VisitCounter: React.FC = () => {
+    const [count, setCount] = useState<number>(3128);
+
+    useEffect(() => {
+        try {
+            const stored = localStorage.getItem('app_visit_count');
+            let current = stored ? parseInt(stored) : 0;
+            
+            // Increment once per session to avoid spamming on refresh
+            if (!sessionStorage.getItem('has_counted_visit')) {
+                current += 1;
+                localStorage.setItem('app_visit_count', current.toString());
+                sessionStorage.setItem('has_counted_visit', 'true');
+            }
+            
+            setCount(3128 + current);
+        } catch (e) {
+            console.error("Visit counter error", e);
+        }
+    }, []);
+
+    return (
+        <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 bg-white/60 backdrop-blur-md border border-teal-200 rounded-full shadow-sm text-teal-800 text-xs font-bold mr-2 animate-fade-in">
+            <div className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-500"></span>
+            </div>
+            <span>{count.toLocaleString()} lượt truy cập</span>
+        </div>
+    );
+};
 
 // Component to display countdown timer
 const ExpiryCountdown: React.FC = () => {
@@ -131,6 +164,8 @@ const AppContent: React.FC = () => {
             </div>
             
             <div className="flex items-center gap-4">
+                <VisitCounter />
+                
                 <nav className="flex bg-slate-100/50 p-1 rounded-xl border border-slate-200 overflow-x-auto">
                 <button
                     onClick={() => setMode(AppMode.SINGLE)}
