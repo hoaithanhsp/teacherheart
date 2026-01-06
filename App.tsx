@@ -17,7 +17,7 @@ import * as XLSX from 'xlsx';
 
 // Component to display visit count
 const VisitCounter: React.FC = () => {
-    const [count, setCount] = useState<number>(3128);
+    const [count, setCount] = useState<number>(3351);
 
     useEffect(() => {
         try {
@@ -31,20 +31,26 @@ const VisitCounter: React.FC = () => {
                 sessionStorage.setItem('has_counted_visit', 'true');
             }
             
-            setCount(3128 + current);
+            setCount(3351 + current);
         } catch (e) {
             console.error("Visit counter error", e);
         }
     }, []);
 
     return (
-        <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 bg-white/60 backdrop-blur-md border border-teal-200 rounded-full shadow-sm text-teal-800 text-xs font-bold mr-2 animate-fade-in">
+        <a 
+            href="https://trolygvcn.vercel.app/" 
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden xl:flex items-center gap-2 px-3 py-1.5 bg-white/60 backdrop-blur-md border border-teal-200 rounded-full shadow-sm text-teal-800 text-xs font-bold mr-2 animate-fade-in hover:bg-white/90 transition-colors"
+            title="Truy cập trang chủ"
+        >
             <div className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-500"></span>
             </div>
             <span>{count.toLocaleString()} lượt truy cập</span>
-        </div>
+        </a>
     );
 };
 
