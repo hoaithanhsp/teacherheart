@@ -15,26 +15,58 @@ import { generateEmailContent, generateZaloContent } from './services/geminiServ
 import { GraduationCap, User, Users, Heart, MessageCircle, Settings, AlertTriangle, Facebook, Phone, Clock, LogOut, Crown, Gem, CheckCircle, Landmark, FileText, Eye } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
-// Component to display visit count
+// Component to display visit count (Server-side via counterapi.dev + localStorage fallback)
 const VisitCounter: React.FC = () => {
     const [count, setCount] = useState<number>(3351);
+    const BASE_OFFSET = 3351;
+    const NAMESPACE = 'teacherheart-edugenvn';
+    const COUNTER_KEY = 'visits';
 
     useEffect(() => {
-        try {
-            const stored = localStorage.getItem('app_visit_count');
-            let current = stored ? parseInt(stored) : 0;
-            
-            // Increment once per session to avoid spamming on refresh
-            if (!sessionStorage.getItem('has_counted_visit')) {
-                current += 1;
-                localStorage.setItem('app_visit_count', current.toString());
-                sessionStorage.setItem('has_counted_visit', 'true');
+        const fetchCount = async () => {
+            // Chỉ đếm 1 lần mỗi session
+            const alreadyCounted = sessionStorage.getItem('has_counted_visit');
+
+            try {
+                if (!alreadyCounted) {
+                    // Hit API để tăng và lấy số
+                    const res = await fetch(`https://api.counterapi.dev/v1/${NAMESPACE}/${COUNTER_KEY}/up`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        const serverCount = data.count || 0;
+                        setCount(BASE_OFFSET + serverCount);
+                        localStorage.setItem('app_visit_count_server', serverCount.toString());
+                        sessionStorage.setItem('has_counted_visit', 'true');
+                        return;
+                    }
+                } else {
+                    // Đã đếm rồi: chỉ đọc số
+                    const res = await fetch(`https://api.counterapi.dev/v1/${NAMESPACE}/${COUNTER_KEY}`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        setCount(BASE_OFFSET + (data.count || 0));
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn('Counter API unavailable, using localStorage fallback', e);
             }
-            
-            setCount(3351 + current);
-        } catch (e) {
-            console.error("Visit counter error", e);
-        }
+
+            // Fallback: localStorage
+            try {
+                const stored = localStorage.getItem('app_visit_count_server');
+                let current = stored ? parseInt(stored) : 0;
+                if (!alreadyCounted) {
+                    current += 1;
+                    localStorage.setItem('app_visit_count_server', current.toString());
+                    sessionStorage.setItem('has_counted_visit', 'true');
+                }
+                setCount(BASE_OFFSET + current);
+            } catch (e2) {
+                console.error('Visit counter error', e2);
+            }
+        };
+        fetchCount();
     }, []);
 
     return (
@@ -335,9 +367,9 @@ const AppContent: React.FC = () => {
                     <div className="text-sm font-medium text-slate-600 bg-yellow-50 border border-yellow-100 p-4 rounded-xl inline-block">
                         <p className="mb-1 flex items-center justify-center gap-2">
                             <AlertTriangle size={16} className="text-yellow-600"/> 
-                            ƯU ĐÃI ĐẾN HẾT <span className="text-red-600 font-bold">1/1/2026</span>
+                            ƯU ĐÃI ĐẾN HẾT <span className="text-red-600 font-bold">31/12/2026</span>
                         </p>
-                        <p className="opacity-80 text-xs">Sau 1/1/2026 - NÂNG VIP LÀ <span className="font-bold text-slate-800">99.000đ</span></p>
+                        <p className="opacity-80 text-xs">Sau 31/12/2026 - NÂNG VIP LÀ <span className="font-bold text-slate-800">99.000đ</span></p>
                     </div>
                 </div>
             </div>
@@ -371,7 +403,7 @@ const AppContent: React.FC = () => {
                             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-teal-400 to-blue-500"></div>
                             <p className="text-xs font-bold text-red-500 mb-2 tracking-wide uppercase flex items-center justify-center gap-1">
                                 <AlertTriangle size={12} />
-                                PHIÊN BẢN THỬ NGHIỆM ĐẾN HẾT 25/5/2026
+                                PHIÊN BẢN THỬ NGHIỆM ĐẾN HẾT 31/12/2026
                             </p>
                             <p className="text-sm text-slate-700 font-medium mb-4">
                                 Mọi thông tin chi tiết liên hệ thầy <span className="font-bold text-teal-700 text-base">Trần Hoài Thanh</span>
@@ -458,7 +490,7 @@ const AppContent: React.FC = () => {
             </div>
         )}
       </main>
-      <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+      {/* xlsx đã import qua npm, không cần CDN */}
     </div>
   );
 };

@@ -5,8 +5,17 @@ import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, Tex
 import saveAs from 'file-saver';
 import { COMMITTEE_ROLES, SEATING_STRATEGIES } from "../data/advancedManagementData";
 
-// Fallback chain: Default -> Pro -> Backup
-const FALLBACK_CHAIN: AIModelId[] = ['gemini-3-flash-preview', 'gemini-3-pro-preview', 'gemini-2.5-flash'];
+// Fallback chain theo api chung.md v4.0 (cập nhật 08/2026)
+// Chỉ dùng model GA/stable. Không dùng preview trong production.
+const FALLBACK_CHAIN: AIModelId[] = [
+  'gemini-3.6-flash',      // Default: mới nhất, mạnh nhất cho đa bước
+  'gemini-3.5-flash',      // Dự phòng chất lượng cao
+  'gemini-3.5-flash-lite', // Nhanh, rẻ, đọc tài liệu tốt
+  'gemini-2.5-flash',      // Dự phòng cuối chuỗi
+];
+
+// Pattern validate API Key (chấp nhận cả AIzaSy... và AQ... format mới)
+const GOOGLE_AI_API_KEY_PATTERN = /^(?:AIzaSy|AQ)\S{8,}$/;
 
 /**
  * KNOWLEDGE BASE EXTRACTED FROM PROVIDED PDFS
@@ -60,72 +69,137 @@ HỆ THỐNG KHEN THƯỞNG VÀ XỬ LÝ VI PHẠM (KỶ LUẬT TÍCH CỰC):
 - Số 9: Gắn với lý tưởng cao đẹp/nhân văn. Khen ngợi lòng nhân ái, sự cống hiến cho cộng đồng.
 `;
 
-const formatGeminiError = (error: any): string => {
-    let msg = "";
-    if (typeof error === 'string') msg = error;
-    else if (error.message) msg = error.message;
-    else msg = JSON.stringify(error);
-    
-    // Normalize case
-    const lowerMsg = msg.toLowerCase();
+/**
+ * Phân loại lỗi API theo api chung.md v4.0
+ * Trả về error type để quyết định hành vi (fallback vs dừng)
+ */
+type ApiErrorType = 'INVALID_API_KEY' | 'QUOTA_EXCEEDED' | 'MODEL_OVERLOADED' | 'MODEL_NOT_FOUND' | 'UNKNOWN';
 
-    if (lowerMsg.includes('429') || lowerMsg.includes('quota') || lowerMsg.includes('resource_exhausted')) {
-        return "⚠️ Hết lượt sử dụng miễn phí (Quota Exceeded). Vui lòng chờ 1-2 phút rồi thử lại, hoặc đổi API Key khác.";
+const parseApiError = (error: any): ApiErrorType => {
+    const message = error?.message || error?.toString() || '';
+    const serialized = JSON.stringify(error) || '';
+    const status = error?.status || error?.response?.status;
+    const lowerMsg = message.toLowerCase();
+    const lowerSerialized = serialized.toLowerCase();
+
+    // 401/403: Key sai/hết hạn/không có quyền → dừng ngay
+    if (status === 401 || status === 403 ||
+        lowerMsg.includes('api_key_invalid') ||
+        lowerMsg.includes('permission_denied')) {
+        return 'INVALID_API_KEY';
     }
-    if (lowerMsg.includes('400') || lowerMsg.includes('api key') || lowerMsg.includes('invalid_argument')) {
-        return "⚠️ API Key không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra lại trong Cài đặt.";
+
+    // 400: Payload/tham số model sai → dừng ngay
+    if (status === 400 || lowerMsg.includes('invalid_argument')) {
+        return 'INVALID_API_KEY';
     }
-    if (lowerMsg.includes('503') || lowerMsg.includes('overloaded') || lowerMsg.includes('unavailable')) {
-        return "⚠️ Server Google đang quá tải. Hãy thử lại sau giây lát.";
+
+    // 429: Quota/rate limit → dừng, KHÔNG đánh dấu key invalid
+    if (status === 429 ||
+        lowerMsg.includes('resource_exhausted') ||
+        lowerMsg.includes('quota')) {
+        return 'QUOTA_EXCEEDED';
     }
-    
-    // Truncate long error messages for display
-    return "Lỗi kết nối AI: " + (msg.length > 100 ? msg.substring(0, 100) + "..." : msg);
+
+    // 503/UNAVAILABLE/overloaded → fallback sang model khác
+    if (status === 503 || status === 504 || status === 500 ||
+        lowerMsg.includes('unavailable') ||
+        lowerMsg.includes('overloaded') ||
+        lowerMsg.includes('high demand') ||
+        lowerMsg.includes('try again later') ||
+        lowerMsg.includes('temporarily unavailable') ||
+        lowerMsg.includes('deadline_exceeded')) {
+        return 'MODEL_OVERLOADED';
+    }
+
+    // 404: Model không còn khả dụng → fallback
+    if (status === 404 || lowerMsg.includes('not_found') || lowerMsg.includes('not found')) {
+        return 'MODEL_NOT_FOUND';
+    }
+
+    return 'UNKNOWN';
+};
+
+/**
+ * Trả về thông báo user-friendly theo loại lỗi (theo api chung.md mục V)
+ */
+const getFriendlyErrorMessage = (errorType: ApiErrorType, error: any): string => {
+    switch (errorType) {
+        case 'INVALID_API_KEY':
+            return '⚠️ API Key không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra lại trong Cài đặt.';
+        case 'QUOTA_EXCEEDED':
+            return '⚠️ Đã hết quota hoặc vượt giới hạn tốc độ API. Vui lòng đợi 1-2 phút rồi thử lại.';
+        case 'MODEL_OVERLOADED':
+            return '⚠️ Model đang quá tải; app đang tự động thử model dự phòng.';
+        case 'MODEL_NOT_FOUND':
+            return '⚠️ Model không còn khả dụng, đang chuyển sang model dự phòng.';
+        default: {
+            const msg = error?.message || error?.toString() || 'Lỗi không xác định';
+            return 'Lỗi kết nối AI: ' + (msg.length > 100 ? msg.substring(0, 100) + '...' : msg);
+        }
+    }
 };
 
 /**
  * Wrapper to call Gemini with Fallback Logic
+ */
+/**
+ * Wrapper gọi Gemini với Fallback Logic theo api chung.md v4.0
+ * 
+ * Thứ tự: [Model người dùng chọn] → gemini-3.6-flash → gemini-3.5-flash → gemini-3.5-flash-lite → gemini-2.5-flash
+ * 
+ * Lỗi được phép chuyển model: 500, 503, 504, overloaded, high demand, 404 NOT_FOUND
+ * Lỗi phải dừng ngay: 401 (key sai), 403 (không quyền), 400 (payload sai), 429 (quota)
  */
 async function callGeminiWithFallback(
     apiKey: string,
     initialModel: AIModelId,
     apiCall: (ai: GoogleGenAI, model: string) => Promise<any>
 ): Promise<any> {
-    if (!apiKey) throw new Error("Vui lòng nhập API Key trong phần Cài đặt.");
+    if (!apiKey) throw new Error('Vui lòng cấu hình API Key trước khi sử dụng tính năng này.');
 
-    // Determine the order of models to try
-    // Start with the user selected model, then proceed through the rest of the chain
+    // Validate key format
+    if (!GOOGLE_AI_API_KEY_PATTERN.test(apiKey.trim())) {
+        throw new Error('⚠️ API Key không đúng định dạng. Key phải bắt đầu bằng AIzaSy... hoặc AQ...');
+    }
+
+    // Danh sách loại trùng: user model đầu tiên, rồi fallback chain
     const modelsToTry = [initialModel, ...FALLBACK_CHAIN.filter(m => m !== initialModel)];
 
     let lastError: any;
+    let lastErrorType: ApiErrorType = 'UNKNOWN';
 
     for (const model of modelsToTry) {
         try {
-            // console.log(`Trying model: ${model}...`);
             const ai = new GoogleGenAI({ apiKey: apiKey });
             const result = await apiCall(ai, model);
-            return result; // Success!
+            return result; // Thành công!
         } catch (error: any) {
-            console.warn(`Model ${model} failed:`, error);
+            console.warn(`Model ${model} failed:`, error?.message || error);
             lastError = error;
+            lastErrorType = parseApiError(error);
 
-            // Check specifically for Quota/Key errors to fail fast or handle specific logic
-            const msg = error.message || JSON.stringify(error);
-            const lowerMsg = msg.toLowerCase();
-            const status = error?.status || error?.response?.status;
-            
-            // If Invalid Key, stop immediately
-            if (status === 400 || status === 401 || lowerMsg.includes('api key')) {
-                 throw new Error(formatGeminiError(error));
+            // Lỗi phải dừng ngay, không chuyển model
+            if (lastErrorType === 'INVALID_API_KEY') {
+                throw new Error(getFriendlyErrorMessage('INVALID_API_KEY', error));
             }
-            
-            // If Quota exceeded (429), we can try other models, but usually quota is per project/key.
-            // However, different models might have different quotas or tiers. We continue loop.
+            if (lastErrorType === 'QUOTA_EXCEEDED') {
+                // 429: quota thường per project/key, nhưng khác model có thể khác quota → thử tiếp
+                // Nếu là model cuối cùng thì sẽ throw ở dưới
+                continue;
+            }
+            if (lastErrorType === 'UNKNOWN') {
+                // Lỗi không xác định: dừng để không phát sinh nhiều request
+                throw new Error(getFriendlyErrorMessage('UNKNOWN', error));
+            }
+
+            // MODEL_OVERLOADED hoặc MODEL_NOT_FOUND → tiếp tục fallback
+            // (không cần code gì thêm, vòng for tự chuyển)
         }
     }
 
-    // If all failed
-    throw new Error(formatGeminiError(lastError));
+    // Tất cả model đều thất bại
+    throw new Error(getFriendlyErrorMessage(lastErrorType, lastError));
 }
 
 const getToneInstruction = (tone: string, custom?: string): string => {

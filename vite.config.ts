@@ -18,6 +18,19 @@ export default defineConfig(({ mode }) => {
         alias: {
           '@': path.resolve(__dirname, '.'),
         }
+      },
+      build: {
+        chunkSizeWarningLimit: 600,
+        rollupOptions: {
+          output: {
+            manualChunks: {
+              'vendor-react': ['react', 'react-dom'],
+              'vendor-docx': ['docx', 'file-saver'],
+              'vendor-xlsx': ['xlsx'],
+              'vendor-genai': ['@google/genai'],
+            }
+          }
+        }
       }
     };
 });

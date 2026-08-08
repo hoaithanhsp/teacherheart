@@ -6,7 +6,7 @@ import { X, Key, Check, AlertTriangle, ExternalLink, Settings } from 'lucide-rea
 const SettingsModal: React.FC = () => {
   const { apiKey, setApiKey, selectedModel, setSelectedModel, isSettingsOpen, setIsSettingsOpen } = useApiKey();
   const [inputKey, setInputKey] = useState('');
-  const [tempModel, setTempModel] = useState<AIModelId>('gemini-3-flash-preview');
+  const [tempModel, setTempModel] = useState<AIModelId>('gemini-3.6-flash');
 
   useEffect(() => {
     if (isSettingsOpen) {
@@ -18,11 +18,18 @@ const SettingsModal: React.FC = () => {
   if (!isSettingsOpen) return null;
 
   const handleSave = () => {
-    if (!inputKey.trim()) {
+    const trimmedKey = inputKey.trim();
+    if (!trimmedKey) {
         alert("Vui lòng nhập API Key để tiếp tục!");
         return;
     }
-    setApiKey(inputKey.trim());
+    // Validate format: AIzaSy... hoặc AQ... (theo google-api/SKILL.md)
+    const keyPattern = /^(?:AIzaSy|AQ)\S{8,}$/;
+    if (!keyPattern.test(trimmedKey)) {
+        alert("API Key không đúng định dạng!\nKey phải bắt đầu bằng 'AIzaSy...' hoặc 'AQ...'\nVui lòng kiểm tra lại.");
+        return;
+    }
+    setApiKey(trimmedKey);
     setSelectedModel(tempModel);
     setIsSettingsOpen(false);
   };
@@ -84,7 +91,7 @@ const SettingsModal: React.FC = () => {
                         type="password"
                         value={inputKey}
                         onChange={(e) => setInputKey(e.target.value)}
-                        placeholder="Dán API Key của bạn vào đây (bắt đầu bằng AIza...)"
+                        placeholder="Dán API Key (bắt đầu bằng AIzaSy... hoặc AQ...)"
                         className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition text-slate-800 font-mono"
                     />
                 </div>
@@ -115,7 +122,7 @@ const SettingsModal: React.FC = () => {
                             <p className="text-xs text-slate-500">{model.description}</p>
                             
                             {/* Fallback indicator for default model */}
-                            {model.id === 'gemini-3-flash-preview' && (
+                            {model.id === 'gemini-3.6-flash' && (
                                 <span className="absolute -top-2 -right-2 bg-yellow-500 text-white text-[10px] px-2 py-0.5 rounded-full font-bold shadow-sm">
                                     Default
                                 </span>

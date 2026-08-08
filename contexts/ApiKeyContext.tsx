@@ -5,7 +5,7 @@ const ApiKeyContext = createContext<ApiKeyContextType | undefined>(undefined);
 
 export const ApiKeyProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [apiKey, setApiKeyState] = useState('');
-  const [selectedModel, setSelectedModelState] = useState<AIModelId>('gemini-3-flash-preview');
+  const [selectedModel, setSelectedModelState] = useState<AIModelId>('gemini-3.6-flash');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   useEffect(() => {

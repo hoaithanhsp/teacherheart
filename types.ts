@@ -102,24 +102,29 @@ export interface ZaloConfig {
   className?: string;
 }
 
-// AI Model Configuration
-export type AIModelId = 'gemini-3-flash-preview' | 'gemini-3-pro-preview' | 'gemini-2.5-flash';
+// AI Model Configuration — Cập nhật 08/2026 theo api chung.md v4.0
+export type AIModelId = 'gemini-3.6-flash' | 'gemini-3.5-flash' | 'gemini-3.5-flash-lite' | 'gemini-2.5-flash';
 
 export const AVAILABLE_MODELS: { id: AIModelId; name: string; description: string }[] = [
   { 
-    id: 'gemini-3-flash-preview', 
-    name: 'Gemini 3.0 Flash (Khuyên dùng)', 
-    description: 'Tốc độ nhanh, ổn định, chi phí thấp nhất.' 
+    id: 'gemini-3.6-flash', 
+    name: 'Gemini 3.6 Flash (Khuyên dùng)', 
+    description: 'Model mới nhất, mạnh nhất cho tác vụ đa bước, chi phí thấp.' 
   },
   { 
-    id: 'gemini-3-pro-preview', 
-    name: 'Gemini 3.0 Pro', 
-    description: 'Thông minh hơn, xử lý suy luận phức tạp tốt hơn.' 
+    id: 'gemini-3.5-flash', 
+    name: 'Gemini 3.5 Flash', 
+    description: 'Chất lượng cao, dự phòng tốt nhất khi 3.6 quá tải.' 
+  },
+  { 
+    id: 'gemini-3.5-flash-lite', 
+    name: 'Gemini 3.5 Flash Lite', 
+    description: 'Nhanh, chi phí thấp, phù hợp đọc/trích xuất tài liệu.' 
   },
   { 
     id: 'gemini-2.5-flash', 
     name: 'Gemini 2.5 Flash', 
-    description: 'Model dự phòng, ổn định cao.' 
+    description: 'Model dự phòng cuối chuỗi, ổn định cao.' 
   }
 ];
 
