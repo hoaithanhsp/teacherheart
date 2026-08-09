@@ -5,7 +5,7 @@
 // Expiry: 'VIP' hoặc ngày hết hạn 'YYYY-MM-DD'
 
 export const ACCOUNTS = [
-    { username: "GVCN", password: "12345", fullName: "Giáo Viên Chủ Nhiệm", expiry: "2026-05-25" },
+    { username: "GVCN", password: "12345", fullName: "Giáo Viên Chủ Nhiệm", expiry: "2026-09-30" },
     { username: "0917002151", password: "12345", fullName: "Phạm Hồng Phong", expiry: "VIP" },
     { username: "VIPKIMCUONG", password: "123456", fullName: "VIP", expiry: "VIP" },
     { username: "dtphongc3tp2025.2026@gmail.com", password: "12345", fullName: "Thầy Phong", expiry: "VIP" },
